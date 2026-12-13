@@ -53,7 +53,11 @@ STUB
 chmod +x "$test_dir/stub/curl" "$test_dir/stub/systemctl"
 
 status=0
-PATH="$test_dir/stub:$PATH" XUI_AGENT_BIN="$agent_bin" XUI_AGENT_SERVICE="$service_file" \
+# The installer refuses to run unprivileged; CI runners are not root, so elevate.
+privilege=()
+[[ $EUID -ne 0 ]] && privilege=(sudo -n)
+
+"${privilege[@]}" env PATH="$test_dir/stub:$PATH" XUI_AGENT_BIN="$agent_bin" XUI_AGENT_SERVICE="$service_file" \
     bash "$installer" --server 'http://panel.test:2053' --token tok \
     --data-dir "$data_dir" --repo stub/repo --tag stub \
     > "$test_dir/run.log" 2>&1 || status=$?
