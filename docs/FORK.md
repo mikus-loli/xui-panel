@@ -119,12 +119,15 @@ git push fork custom/spike
 
 ## 已知限制
 
-- 未配置发布仓库 secrets：`release.yml` 会构建并打包 `xui-agent`，但镜像仍需本地
-  构建推送；`docker.yml` 保持上游行为。
+- 未配置发布仓库 secrets：`release.yml` 只构建并打包面板本体，镜像仍需本地
+  构建推送；agent 二进制由 [xui-agent](https://github.com/mikus-loli/xui-agent)
+  仓库自己的流水线发布（`dev-latest` 与 `v*.*.*`），面板以 Go module 依赖其
+  `agentproto`。`docker.yml` 保持上游行为。
 - 本机构建只覆盖当前架构（amd64）；没有交叉编译工具链，不能直接产出 arm64 / armv7
   二进制，需使用 `docker buildx` 或上游 CI。
 - 面板内更新与上游安装脚本会覆盖定制，见“部署与回滚”。
-- `docs/` 是上游的 Next.js / Fumadocs 文档站，本文件是仓库说明，不会发布到 docs.sanaei.dev。
+- 文档站已独立为 [3x-ui-docs](https://github.com/mikus-loli/3x-ui-docs)
+  （Fumadocs，GitHub Pages）；本仓库 `docs/` 只留 fork 与开发者说明。
 - 未验证上游全部 CI 场景（PostgreSQL、xray-e2e 等）；本地新增 Go 单测覆盖
   节点分组/排序/备份，前端有 vitest 用例，但只在本机跑过 `go test`、
   `vitest`、`tsc`、`eslint`，未在 CI 复现。
@@ -137,6 +140,6 @@ git push fork custom/spike
 - 新增 i18n key 中约 37/80 在非中文语言仍为英文占位（键集合已与 `en-US` 对齐，
   不会回退到英文资源，但非英文用户会看到英文片段）。
 - 本地开发时面板默认监听 `*:2053`；对外部署应放在反代/防火墙之后，或改监听地址。
-- `docs/` 站点的 API 参考已按当前 `openapi.json` 重新生成（en 目录由
-  `pnpm gen:api` 产出，ru/fa/zh 副本为同内容手工同步）；后续端点变动需重跑
-  `pnpm gen:api` 并同步其他语言副本，否则 docs CI 构建会因旧路径失败。
+- 端点变动后需把 `frontend/public/openapi.json` 同步到 3x-ui-docs 仓库并跑
+  `pnpm gen:api` 重生成 API 参考（en 目录产出，ru/fa/zh 副本手工同步），
+  否则两个仓库的 codegen 检查都会因陈旧副本失败。

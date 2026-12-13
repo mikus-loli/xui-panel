@@ -1,9 +1,11 @@
 > **Fork 说明（`custom/spike`）**
 >
-> 本仓库（[mikus-loli/3x-ui](https://github.com/mikus-loli/3x-ui)）是
-> [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的下游定制分支，基于上游
+> 本仓库（[mikus-loli/xui-panel](https://github.com/mikus-loli/xui-panel)）是
+> [MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的下游定制面板，基于上游
 > **v3.12.0**，面向自用部署：xpanel 品牌与明暗主题、登录/客户端/节点/备份/日志页增强、
 > 控制台默认简体中文、隐藏控制台/登录页赞助位，新增节点分组/排序/测速历史接口。
+> 节点 agent 独立在 [xui-agent](https://github.com/mikus-loli/xui-agent)（自带版本与
+> 发版流水线），文档站在 [3x-ui-docs](https://github.com/mikus-loli/3x-ui-docs)；
 > 上游版权、文档与 [GPL-3.0 许可证](LICENSE) 保持不变。
 >
 > 本地构建、部署与回滚、同步上游、已知限制见 [docs/FORK.md](docs/FORK.md)。
@@ -44,7 +46,7 @@ Built as an enhanced fork of the original X-UI project, 3X-UI adds broader proto
 - **Fallbacks** — serve multiple protocols on a single port (e.g. VLESS and Trojan on 443) using Xray's fallback support.
 - **Per-client management** — traffic quotas, expiry dates, HWID device limits, scheduled renewal cycles, live online status, and one-click share links, QR codes, and subscriptions.
 - **Traffic statistics** — per inbound, per client, and per outbound, with reset controls.
-- **Agent-based multi-node support** — manage and scale across multiple servers from a single panel. Nodes run the `xui-agent` binary and pull their configuration; the panel never dials them.
+- **Agent-based multi-node support** — manage and scale across multiple servers from a single panel. Nodes run the [`xui-agent`](https://github.com/mikus-loli/xui-agent) binary, which lives in its own repository with its own release channel; the panel depends on its `agentproto` package and never dials the nodes.
 - **Outbound & routing** — WARP, NordVPN, PIA, custom routing rules, load balancers with balancer-to-balancer fallback, and outbound proxy chaining. Bundled geosite and geoip categories are browsable straight from the rule editor.
 - **Built-in subscription server** — raw, JSON, and Clash output, auto-selected from the client's User-Agent, plus [custom page templates](docs/custom-subscription-templates.md).
 - **Telegram and Discord bots** for remote monitoring and management.
@@ -156,7 +158,8 @@ docker compose --profile postgres up -d
 The image runs as a control plane (`XUI_MASTER_ONLY=true`): it does not start a
 local Xray, so inbounds must belong to an agent node. Set
 `XUI_MASTER_ONLY=false` to serve local inbounds from the same container; the
-bundled `xui-agent` binary can also run standalone on other servers.
+[`xui-agent`](https://github.com/mikus-loli/xui-agent) binary can also run
+standalone on other servers.
 
 With local inbounds enabled, the image bundles Fail2ban (default) to enforce
 per-client **IP limits**. Fail2ban bans offenders with `iptables`, which requires the `NET_ADMIN` capability. `docker-compose.yml` already grants it via `cap_add`; if you start the container with `docker run` instead, add the capabilities yourself, otherwise bans are logged but never applied:
