@@ -1,6 +1,6 @@
 package service
 
-import "github.com/mhsanaei/3x-ui/v3/internal/agentproto"
+import "github.com/mikus-loli/xui-agent/agentproto"
 
 type (
 	AgentEnrollRequest  = agentproto.EnrollRequest

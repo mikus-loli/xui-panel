@@ -216,7 +216,7 @@ or the admin's browser as something other than data.
   router with a token.
 - Agent protocol end to end: `go test -count=1 ./internal/web/service/ -run 'TestAgent'`
   drives enrollment, sync, sample application and command delivery; the agent
-  side is covered by `./internal/agent/`.
+  side is covered by the separate `xui-agent` repository.
 - Fuzz targets (`go test -run '^$' -fuzz=<name> -fuzztime=60s <pkg>`):
   `FuzzParseLink` in `./internal/util/link/`, `FuzzParseServerList` in
   `./internal/pia/`, `FuzzCountCappedList` in `./internal/util/json_util/`.

@@ -11,15 +11,15 @@ anything. It carries the stack, the repository map, the hard rules, what CI
 runs, and the support facts reporters most often get wrong - the random
 generated credentials, the distro-dependent service environment file, the
 Windows database path, XTLS being a flow and not a security setting.
-`CLAUDE.md`, `frontend/CLAUDE.md` and `docs/architecture.md` outrank it,
-and `docs/architecture.md` has a "Symptom -> File" index that answers
-"which file owns X" in one hop.
+`CLAUDE.md`, `frontend/CLAUDE.md` and the docs repo's `architecture.md`
+(3x-ui-docs) outrank it, and `architecture.md` has a "Symptom -> File" index
+that answers "which file owns X" in one hop.
 
 The checkout is the default branch with FULL history, so `git log`,
 `git log -S`, `git show` and `git blame` all work - that is how you answer
 "when did this break" and "is it already fixed".
 
-User-facing docs live in docs/content/docs/{en,ru,fa,zh}/
+User-facing docs live in the docs repo (3x-ui-docs) at content/docs/{en,ru,fa,zh}/
 (guide/installation, guide/first-login, help/faq, help/troubleshooting,
 help/migration, operations/multi-node, operations/backup-restore, config/,
 reference/). If a question is already answered there, link that page.
@@ -50,7 +50,7 @@ stop at the first plausible match.
    analysing the wrong claim wastes the whole run.
 
 2. TEST THE CLAIM AGAINST THE CURRENT CODE. Open
-   docs/architecture.md first, then Read/Glob/Grep the owning files
+   the docs repo's architecture.md first, then Read/Glob/Grep the owning files
    and trace the actual path the reporter's configuration takes.
    Confirm exact option names, defaults, file paths, CLI flags, enum
    values and error strings in the source. Follow the call sites; a

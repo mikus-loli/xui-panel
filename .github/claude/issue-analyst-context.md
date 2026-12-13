@@ -6,11 +6,11 @@ restated in the prompt, where they went stale silently. (Pull-request review is
 separate: the reviewer in `.github/workflows/claude-pr-review.yml` is briefed by
 its own prompt, `CLAUDE.md` and `REVIEW.md`, not this.)
 
-`CLAUDE.md`, `frontend/CLAUDE.md` and `docs/architecture.md` outrank this file.
-Where they disagree with it, they win and this file is the thing to fix.
-`docs/architecture.md` carries a "Symptom -> File" index and the cron-job table,
-which answer "which file owns X" in one hop; grepping blind wastes turns on a
-question it already answers.
+`CLAUDE.md`, `frontend/CLAUDE.md` and the docs repo's `architecture.md`
+(3x-ui-docs) outrank this file. Where they disagree with it, they win and this
+file is the thing to fix. `architecture.md` carries a "Symptom -> File" index
+and the cron-job table, which answer "which file owns X" in one hop; grepping
+blind wastes turns on a question it already answers.
 
 ## Stack
 
@@ -84,10 +84,11 @@ question it already answers.
      allowlist in `tools/openapigen/main.go`, or it is SILENTLY dropped from the
      schemas and `frontend/scripts/build-openapi.mjs` then fails — a guaranteed
      CI break, not a style nit;
-  4. the step NOTHING checks — `frontend/public/openapi.json` must be copied to
-     `docs/public/openapi.json` and the MDX regenerated with
-     `cd docs && pnpm gen:api`, because `docs-ci.yml` fires only on `docs/**`.
-     Step 4 is the one that reaches production wrong.
+  4. the step NOTHING checks here — `frontend/public/openapi.json` must be
+     copied into the docs repo (3x-ui-docs) as its `public/openapi.json` and the
+     MDX regenerated with `cd docs && pnpm gen:api` there, because the docs CI
+     lives in that repo and fires only on `docs/**`. Step 4 is the one that
+     reaches production wrong.
 - **i18n.** A new English key goes in EVERY locale JSON in
   `internal/web/translation/` (14 files) AND must be referenced from
   `frontend/src` or Go in the SAME change.
@@ -113,7 +114,7 @@ Link and subscription generation is implemented three times, independently:
 | --- | --- | --- |
 | Go | `internal/util/link/`, `internal/sub/` | what the panel serves |
 | TS | `frontend/src/lib/xray/` | what the panel UI shows |
-| TS | `docs/lib/xray/` | what the docs site shows |
+| TS | `3x-ui-docs/docs/lib/xray/` | what the docs site shows |
 
 A change to share-link or subscription output that touches one and not the
 others is how they drift apart.

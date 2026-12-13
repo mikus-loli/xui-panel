@@ -76,10 +76,10 @@ file locations when it can answer in one hop.
   into `frontend/src/generated/` from Go structs. The OpenAPI doc itself
   (`frontend/public/openapi.json`) is assembled from those + `endpoints.ts` by
   `frontend/scripts/build-openapi.mjs`.
-- `docs/` — separate Next.js/Fumadocs site (pnpm, own CI in `docs-ci.yml`,
-  outside `make verify`). Holds a THIRD independent implementation of
-  link/subscription generation in `docs/lib/xray/` — check it whenever
-  share-link or install-command output changes.
+- the docs site — a separate repository (`3x-ui-docs`: Next.js/Fumadocs, pnpm,
+  own CI). Holds a THIRD independent implementation of link/subscription
+  generation in its `docs/lib/xray/` — check it whenever share-link or
+  install-command output changes.
 
 ## Hard rules (non-negotiable)
 - Correct fix over small fix. Find the root cause and fix it the right way, however
@@ -109,11 +109,11 @@ file locations when it can answer in one hop.
   never hand-write them. A new struct must be added to openapigen's `StructAllow`
   allowlist (`tools/openapigen/main.go`) or it is silently omitted from
   schemas/examples (and `build-openapi.mjs` then fails on the missing schema).
-- A new or renamed endpoint has a FOURTH step: copy
-  `frontend/public/openapi.json` → `docs/public/openapi.json`, then
-  `cd docs && pnpm gen:api` to refresh the MDX under
-  `docs/content/docs/en/reference/api/`. The `codegen` job and `make verify`
-  fail on a stale copy, and `docs-ci.yml` fails on stale MDX.
+- A new or renamed endpoint has a FOURTH step, in the docs repo
+  (`3x-ui-docs`): copy `frontend/public/openapi.json` to its
+  `public/openapi.json`, then `pnpm gen:api` there to refresh the MDX under
+  `content/docs/en/reference/api/`. The `codegen` job here and that repo's CI
+  both fail on a stale copy.
 - A new English i18n key goes in EVERY locale JSON in `internal/web/translation/`
   (14 files) AND must be referenced from `frontend/src` or Go in the SAME commit —
   `frontend/src/test/i18n-dead-keys.test.ts` fails both ways. It is a frontend
@@ -196,7 +196,7 @@ reads as a broken repo, not a missing step. Run `make dist-stub` once; every
 `make` Go target already depends on it, which is why `make test-go` beats
 `go test ./...`. Run `make help` for all targets. The local gate:
 
-    make verify   # gen-check + lint + typecheck + test + build + build-storybook + docs-openapi-check
+    make verify   # gen-check + lint + typecheck + test + build + build-storybook
 
 That is the *fast* gate, not all of CI. `ci.yml` also runs `make race`,
 `make vulncheck`, a live-Postgres job (where a SKIP counts as a failure),
@@ -204,9 +204,9 @@ That is the *fast* gate, not all of CI. `ci.yml` also runs `make race`,
 run as a real child process) and a 30s fuzz smoke on
 `FuzzParseLink`/`FuzzDecodeCertPin` — run those locally when you touch
 DB/dialect, the Xray gRPC API or hot apply, or parser code. The agent protocol is
-covered by `internal/agent` (config rendering, state, supervision) and
-`internal/web/service/agent_test.go` (enrollment, credential checks, traffic
-application, command delivery).
+covered by `internal/web/service/agent_test.go` (enrollment, credential checks,
+traffic application, command delivery); the agent side lives in the separate
+`xui-agent` repository.
 
 Common targets: `make gen` (regenerate Zod/OpenAPI), `make lint` (Go + frontend),
 `make test` (Go `-shuffle=on` + frontend), `make race`, `make build`. See `Makefile`.
