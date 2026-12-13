@@ -57,10 +57,17 @@ status=0
 privilege=()
 [[ $EUID -ne 0 ]] && privilege=(sudo -n)
 
-"${privilege[@]}" env PATH="$test_dir/stub:$PATH" XUI_AGENT_BIN="$agent_bin" XUI_AGENT_SERVICE="$service_file" \
+# sudo drops the environment, so every variable the installer and its stubs
+# read has to be repeated here; FAKE_TARBALL feeds the stub curl, TMPDIR the
+# guard that staging must not fall back into it.
+"${privilege[@]}" env PATH="$test_dir/stub:$PATH" FAKE_TARBALL="$FAKE_TARBALL" \
+    TMPDIR="$TMPDIR" XUI_AGENT_BIN="$agent_bin" XUI_AGENT_SERVICE="$service_file" \
     bash "$installer" --server 'http://panel.test:2053' --token tok \
     --data-dir "$data_dir" --repo stub/repo --tag stub \
     > "$test_dir/run.log" 2>&1 || status=$?
+
+# A failing installer says why only in its own log; surface it before asserting.
+[[ $status -eq 0 ]] || { printf '%s\n' '--- installer log ---' >&2; cat "$test_dir/run.log" >&2; }
 
 passed=0; failed=0
 assert() {
