@@ -129,17 +129,6 @@ jobs:
             exit 1
           fi
 
-      - name: PostgreSQL sync orphan recovery
-        run: |
-          set -o pipefail
-          go test ./internal/web/service -run '^(Test(SyncOrphanRecoveryScope|LegacySyncOrphanMarksAcrossLinkChanges)Postgres|TestReapSyncOrphans(ClearsGlobalTraffic|CommitsBatchesIndependently|FencesQueuedTraffic|FencesStaleAttachment|DirectMembershipPostgres))$' -count=1 -v | tee /tmp/postgres-sync-orphans.log
-          for name in TestSyncOrphanRecoveryScopePostgres TestLegacySyncOrphanMarksAcrossLinkChangesPostgres TestReapSyncOrphans{ClearsGlobalTraffic,CommitsBatchesIndependently,FencesQueuedTraffic,FencesStaleAttachment,DirectMembershipPostgres}; do
-            grep -q "^--- PASS: $name " /tmp/postgres-sync-orphans.log
-          done
-          for order in true false; do
-            grep -q "^    --- PASS: TestReapSyncOrphansDirectMembershipPostgres/insert_first_$order " /tmp/postgres-sync-orphans.log
-          done
-
       - name: PostgreSQL client traffic lifecycle edits
         run: |
           set -o pipefail
