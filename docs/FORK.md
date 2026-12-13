@@ -1,8 +1,10 @@
 # Fork 说明：custom/spike
 
-本仓库（[mikus-loli/3x-ui](https://github.com/mikus-loli/3x-ui)）是
-[MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的下游分支，当前基于上游
+本仓库（[mikus-loli/xui-panel](https://github.com/mikus-loli/xui-panel)）是
+[MHSanaei/3x-ui](https://github.com/MHSanaei/3x-ui) 的下游面板分支，当前基于上游
 **v3.12.0**（见 `internal/config/version`），面向自用部署，不发布通用发行版。
+节点 agent 在 [xui-agent](https://github.com/mikus-loli/xui-agent)，文档站在
+[3x-ui-docs](https://github.com/mikus-loli/3x-ui-docs)。
 
 - 许可证：[GPL-3.0](../LICENSE)，上游版权与署名不变。
 - 范围：品牌与主题、登录/客户端/节点/备份/日志等页面与少量后端接口、
