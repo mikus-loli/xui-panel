@@ -19,6 +19,7 @@ on:
   push:
     branches:
       - main
+      - custom/spike
     paths:
       - "**.go"
       - "go.mod"
