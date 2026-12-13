@@ -37,9 +37,9 @@ describe('buildAgentConfig', () => {
 });
 
 describe('agentInstallCommand', () => {
-  it('pins the fork dev-channel script and carries the server and token', () => {
+  it('pins the agent repository script and carries the server and token', () => {
     expect(agentInstallCommand('https://panel.example.test', 'enroll-token')).toBe(
-      "bash <(curl -fsSL https://raw.githubusercontent.com/mikus-loli/3x-ui/custom/spike/install-agent.sh) --server 'https://panel.example.test' --token 'enroll-token'",
+      "bash <(curl -fsSL https://raw.githubusercontent.com/mikus-loli/xui-agent/main/install-agent.sh) --server 'https://panel.example.test' --token 'enroll-token'",
     );
   });
 });

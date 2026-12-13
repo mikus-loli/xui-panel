@@ -2,10 +2,10 @@ export const AGENT_DATA_DIR = '/etc/x-ui-agent';
 export const AGENT_CONFIG_PATH = `${AGENT_DATA_DIR}/config.json`;
 export const AGENT_COMMAND = `xui-agent -config ${AGENT_CONFIG_PATH}`;
 
-// install-agent.sh is pinned to the fork's dev channel (custom/spike): the
-// running panel cannot discover its own repository.
-const AGENT_INSTALL_REPO = 'mikus-loli/3x-ui';
-const AGENT_INSTALL_REF = 'custom/spike';
+// install-agent.sh lives in the agent repository and defaults to its dev
+// channel; the running panel cannot discover either on its own.
+const AGENT_INSTALL_REPO = 'mikus-loli/xui-agent';
+const AGENT_INSTALL_REF = 'main';
 export const AGENT_INSTALL_SCRIPT_URL = `https://raw.githubusercontent.com/${AGENT_INSTALL_REPO}/${AGENT_INSTALL_REF}/install-agent.sh`;
 
 // Enrollment is served at the panel root (`/agent-api` under the base path), so
