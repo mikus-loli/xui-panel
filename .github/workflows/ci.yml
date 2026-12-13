@@ -11,6 +11,7 @@ on:
       - "Makefile"
       - "install.sh"
       - "deploy/test/installer-panel-port.sh"
+      - "deploy/test/install-agent-staging.sh"
       - ".github/workflows/ci.yml"
       - "x-ui.sh"
       - "scripts/lib/ip-ssl.sh"
