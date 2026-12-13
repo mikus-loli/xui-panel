@@ -6,7 +6,10 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "$0")/../.." && pwd)
 installer=${INSTALLER_UNDER_TEST:-"$repo_root/install-agent.sh"}
 test_dir=$(mktemp -d)
-trap 'rm -rf -- "$test_dir"' EXIT
+# Elevation is decided before the trap: root-owned files need root to remove.
+privilege=()
+[[ $EUID -ne 0 ]] && privilege=(sudo -n)
+trap '"${privilege[@]}" rm -rf -- "$test_dir"' EXIT
 
 # Fake release archive in the real layout, including the panel binary that the
 # agent install extracts but never uses.
@@ -54,9 +57,6 @@ chmod +x "$test_dir/stub/curl" "$test_dir/stub/systemctl"
 
 status=0
 # The installer refuses to run unprivileged; CI runners are not root, so elevate.
-privilege=()
-[[ $EUID -ne 0 ]] && privilege=(sudo -n)
-
 # sudo drops the environment, so every variable the installer and its stubs
 # read has to be repeated here; FAKE_TARBALL feeds the stub curl, TMPDIR the
 # guard that staging must not fall back into it.
