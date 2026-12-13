@@ -82,7 +82,8 @@ assert 'xray core installed'               test -x "$data_dir/bin/xray"
 assert 'geoip data installed'              test -f "$data_dir/bin/geoip.dat"
 assert 'geosite data installed'            test -f "$data_dir/bin/geosite.dat"
 assert 'config.json is owner-only'         test "$(stat -c '%a' "$data_dir/config.json")" = 600
-assert 'config records the data dir'       grep -Fq "\"dataDir\": \"$data_dir\"" "$data_dir/config.json"
+# The file is 600 and root-owned after elevation, so read it the same way.
+assert 'config records the data dir'       "${privilege[@]}" grep -Fq "\"dataDir\": \"$data_dir\"" "$data_dir/config.json"
 assert 'service unit written'              test -s "$service_file"
 assert 'staging dir removed after install' test -z "$(ls -Ad "$data_dir"/.xui-agent-install.* 2>/dev/null)"
 
