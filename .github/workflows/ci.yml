@@ -139,15 +139,12 @@ jobs:
             exit 1
           fi
 
-      - name: PostgreSQL bulk delete accounting
+      - name: PostgreSQL delete accounting
         run: |
           set -o pipefail
-          go test ./internal/web/service -run '^TestBulkDelete(FinalAccounting|RollbackPreservesAccounting|PreservesConcurrentAttachment|RejectsStaleFanout|RejectsSnapshotCapturedBeforeDetach|DirectMembershipPostgres)$' -count=1 -v | tee /tmp/postgres-bulk-delete.log
-          for name in FinalAccounting RollbackPreservesAccounting PreservesConcurrentAttachment RejectsStaleFanout RejectsSnapshotCapturedBeforeDetach DirectMembershipPostgres; do
-            grep -q "^--- PASS: TestBulkDelete$name " /tmp/postgres-bulk-delete.log
-          done
-          for order in true false; do
-            grep -q "^    --- PASS: TestBulkDeleteDirectMembershipPostgres/insert_first_$order " /tmp/postgres-bulk-delete.log
+          go test ./internal/web/service -run '^TestDeleteOrphans(LinearizesWithAttach|TransactionalEffects|LocksAgainstDirectMembershipInsert)$' -count=1 -v | tee /tmp/postgres-delete-accounting.log
+          for name in LinearizesWithAttach TransactionalEffects LocksAgainstDirectMembershipInsert; do
+            grep -q "^--- PASS: TestDeleteOrphans$name " /tmp/postgres-delete-accounting.log
           done
 
       - name: PostgreSQL batched stats identities
