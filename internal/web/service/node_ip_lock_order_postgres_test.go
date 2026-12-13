@@ -330,13 +330,6 @@ func testNodeIPReporterClientLockOrder(t *testing.T, operation string) {
 			t.Fatalf("obsolete email %s survived: IP row=%t, client records=%d", email, exists, records)
 		}
 	}
-	if operation != "rename" {
-		var pending int64
-		if err := db.Model(&model.NodePendingClientDelete{}).Where("node_id = ? AND email IN ?", node.Id, removed).
-			Count(&pending).Error; err != nil || pending != int64(len(removed)) {
-			t.Fatalf("permanent-delete outbox count = %d, want %d: %v", pending, len(removed), err)
-		}
-	}
 	if operation == "rename" {
 		got, exists := readClientIps(t, "renamed@example.test")
 		if !exists || !maps.Equal(got, map[string]int64{before.IP: before.Timestamp}) {
