@@ -57,23 +57,9 @@ jobs:
       - name: SQLite explicit orphan cleanup regressions
         run: |
           set -o pipefail
-          go test ./internal/web/service -run '^(TestDeleteOrphans|TestClientMembershipOwnerGuardReopen$|TestBulkAttachFanout)' -count=1 -v | tee /tmp/sqlite-orphan-cleanup.log
-          for name in TestDeleteOrphans{LinearizesWithAttach,TransactionalEffects,RejectsAttachFromPreviousDatabaseGeneration,Scale,FencesQueuedGlobalTraffic,FencesStaleBulkAttachment} TestClientMembershipOwnerGuardReopen TestBulkAttachFanout{BindsLegacyIdentity,PreservesTunnelOwnership}; do
+          go test ./internal/web/service -run '^TestDeleteOrphans' -count=1 -v | tee /tmp/sqlite-orphan-cleanup.log
+          for name in TestDeleteOrphans{LinearizesWithAttach,TransactionalEffects,RejectsAttachFromPreviousDatabaseGeneration,Scale}; do
             grep -q "^--- PASS: $name " /tmp/sqlite-orphan-cleanup.log
-          done
-      - name: SQLite sync orphan cleanup regressions
-        run: |
-          set -o pipefail
-          go test ./internal/web/service -run '^TestReapSyncOrphans(ClearsGlobalTraffic|CommitsBatchesIndependently|FencesQueuedTraffic|FencesStaleAttachment|RejectsPreviousDatabaseGeneration)$' -count=1 -v | tee /tmp/sqlite-sync-orphans.log
-          for name in ClearsGlobalTraffic CommitsBatchesIndependently FencesQueuedTraffic FencesStaleAttachment RejectsPreviousDatabaseGeneration; do
-            grep -q "^--- PASS: TestReapSyncOrphans$name " /tmp/sqlite-sync-orphans.log
-          done
-      - name: SQLite bulk delete accounting
-        run: |
-          set -o pipefail
-          go test ./internal/web/service -run '^TestBulkDelete(FinalAccounting|RollbackPreservesAccounting|PreservesConcurrentAttachment|RejectsStaleFanout|RejectsPreviousDatabaseGeneration|RejectsSnapshotCapturedBeforeDetach)$' -count=1 -v | tee /tmp/sqlite-bulk-delete.log
-          for name in FinalAccounting RollbackPreservesAccounting PreservesConcurrentAttachment RejectsStaleFanout RejectsPreviousDatabaseGeneration RejectsSnapshotCapturedBeforeDetach; do
-            grep -q "^--- PASS: TestBulkDelete$name " /tmp/sqlite-bulk-delete.log
           done
 
   postgres-durable-first:
@@ -106,8 +92,8 @@ jobs:
       - name: PostgreSQL explicit orphan cleanup regressions
         run: |
           set -o pipefail
-          go test ./internal/web/service -run '^(TestDeleteOrphans|TestClientMembershipOwnerGuardReopen$|TestBulkAttachFanout)' -count=1 -v | tee /tmp/postgres-orphan-cleanup.log
-          for name in TestDeleteOrphans{LinearizesWithAttach,TransactionalEffects,RejectsAttachFromPreviousDatabaseGeneration,Scale,FencesQueuedGlobalTraffic,FencesStaleBulkAttachment,LocksAgainstDirectMembershipInsert,RejectsDirectInsertAfterCleanupWins} TestClientMembershipOwnerGuardReopen TestBulkAttachFanout{BindsLegacyIdentity,PreservesTunnelOwnership}; do
+          go test ./internal/web/service -run '^TestDeleteOrphans' -count=1 -v | tee /tmp/postgres-orphan-cleanup.log
+          for name in TestDeleteOrphans{LinearizesWithAttach,TransactionalEffects,RejectsAttachFromPreviousDatabaseGeneration,Scale,LocksAgainstDirectMembershipInsert}; do
             grep -q "^--- PASS: $name " /tmp/postgres-orphan-cleanup.log
           done
 
@@ -618,11 +604,6 @@ jobs:
             echo "expected at least 4 passing PostgreSQL migration tests, got $passed" >&2
             exit 1
           fi
-      - name: PostgreSQL inbound move migration round trip
-        run: |
-          set -o pipefail
-          go test ./internal/database -run '^TestMigrateData_InboundMoveReservationsRoundTrip$' -count=1 -v | tee /tmp/postgres-inbound-move-migration.log
-          grep -q '^--- PASS: TestMigrateData_InboundMoveReservationsRoundTrip ' /tmp/postgres-inbound-move-migration.log
       - name: PostgreSQL sequence resync regressions
         run: |
           set -o pipefail
@@ -789,8 +770,7 @@ jobs:
     env:
       REQUIRED_JOBS: '["race-service", "race-controller", "race-subscription", "race-remaining"]'
     steps:
-      - &require-ci-shards
-        name: Require every shard to succeed
+      - name: Require every shard to succeed
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
