@@ -144,7 +144,31 @@ func (l *MaintenanceLease) migrateData(srcPath, dstDSN string, restoring bool) e
 	})
 }
 
+// xuiSourceCoreTables existed since the first release, so their absence means the
+// file is not an x-ui database at all — unlike a newer table a backup predates.
+var xuiSourceCoreTables = []string{"users", "settings", "inbounds"}
+
+func verifyXuiSource(src *gorm.DB) error {
+	tables, err := src.Migrator().GetTables()
+	if err != nil {
+		return err
+	}
+	present := make(map[string]struct{}, len(tables))
+	for _, t := range tables {
+		present[strings.ToLower(t)] = struct{}{}
+	}
+	for _, core := range xuiSourceCoreTables {
+		if _, ok := present[core]; !ok {
+			return fmt.Errorf("source is not an x-ui database: missing table %s", core)
+		}
+	}
+	return nil
+}
+
 func copyMigrationData(src, dst *gorm.DB) error {
+	if err := verifyXuiSource(src); err != nil {
+		return err
+	}
 	log.Println("Creating destination schema...")
 	for _, m := range migrationModels() {
 		if err := dst.AutoMigrate(m); err != nil {
