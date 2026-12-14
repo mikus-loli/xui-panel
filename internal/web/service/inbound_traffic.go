@@ -56,7 +56,10 @@ func (s *InboundService) AddAgentTraffic(nodeID int, sampleID int64, inboundTraf
 		if err := s.addAgentInboundTraffic(tx, nodeID, inboundTraffics); err != nil {
 			return err
 		}
-		return s.addClientTraffic(tx, clientTraffics)
+		if err := s.addClientTraffic(tx, clientTraffics); err != nil {
+			return err
+		}
+		return s.addAgentNodeClientTraffic(tx, nodeID, clientTraffics)
 	})
 }
 
@@ -321,6 +324,39 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 		}
 	}
 
+	return nil
+}
+
+// addAgentNodeClientTraffic keeps the per-node split of a client's usage. The
+// shared client_traffics row is email-keyed, so once two nodes host the same
+// email nothing there says which node billed a delta; the usage history reads
+// this table for that breakdown.
+func (s *InboundService) addAgentNodeClientTraffic(tx *gorm.DB, nodeID int, traffics []*xray.ClientTraffic) error {
+	for _, traffic := range traffics {
+		if traffic == nil || traffic.Email == "" || (traffic.Up == 0 && traffic.Down == 0) {
+			continue
+		}
+		updated := tx.Exec(
+			fmt.Sprintf(
+				`UPDATE node_client_traffics SET up = %s, down = %s WHERE node_id = ? AND email = ?`,
+				database.ClampedAddExpr("up"),
+				database.ClampedAddExpr("down"),
+			),
+			traffic.Up, traffic.Down, nodeID, traffic.Email,
+		)
+		if updated.Error != nil {
+			return fmt.Errorf("update node traffic for %s: %w", traffic.Email, updated.Error)
+		}
+		if updated.RowsAffected > 0 {
+			continue
+		}
+		if err := tx.Exec(
+			`INSERT INTO node_client_traffics (node_id, email, up, down, dipped_while_frozen) VALUES (?, ?, ?, ?, ?)`,
+			nodeID, traffic.Email, traffic.Up, traffic.Down, false,
+		).Error; err != nil {
+			return fmt.Errorf("record node traffic for %s: %w", traffic.Email, err)
+		}
+	}
 	return nil
 }
 

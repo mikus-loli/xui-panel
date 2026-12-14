@@ -617,3 +617,40 @@ func TestAgentSyncConcurrentSameSampleBillsOnce(t *testing.T) {
 		t.Fatalf("sample seq = %d, want 2", n.AgentSampleSeq)
 	}
 }
+
+func TestAgentSyncRecordsPerNodeClientTraffic(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, _ := createAgentNodeWithInbound(t)
+	enrolled := enrollAgent(t, node, token)
+
+	first, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid}, enrolled.Secret)
+	if err != nil {
+		t.Fatalf("initial sync: %v", err)
+	}
+	syncSample := func(sample *AgentSample) {
+		t.Helper()
+		if _, err := (&AgentService{}).Sync(&AgentSyncRequest{
+			NodeId: node.Id, Guid: enrolled.Guid, AppliedRevision: first.Revision, Sample: sample,
+		}, enrolled.Secret); err != nil {
+			t.Fatalf("sync sample %d: %v", sample.Id, err)
+		}
+	}
+	readNode := func() model.NodeClientTraffic {
+		t.Helper()
+		var row model.NodeClientTraffic
+		if err := database.GetDB().Where("node_id = ? AND email = ?", node.Id, "edge-user@example.com").Take(&row).Error; err != nil {
+			t.Fatalf("per-node traffic row for node %d missing: %v", node.Id, err)
+		}
+		return row
+	}
+
+	syncSample(&AgentSample{Id: 1, ClientTraffics: []AgentClientTraffic{{Email: "edge-user@example.com", Up: 100, Down: 50}}})
+	if row := readNode(); row.Up != 100 || row.Down != 50 {
+		t.Fatalf("per-node traffic = up %d down %d, want 100/50", row.Up, row.Down)
+	}
+
+	syncSample(&AgentSample{Id: 2, ClientTraffics: []AgentClientTraffic{{Email: "edge-user@example.com", Up: 10, Down: 5}}})
+	if row := readNode(); row.Up != 110 || row.Down != 55 {
+		t.Fatalf("per-node traffic after second sample = up %d down %d, want 110/55", row.Up, row.Down)
+	}
+}
