@@ -654,3 +654,40 @@ func TestAgentSyncRecordsPerNodeClientTraffic(t *testing.T) {
 		t.Fatalf("per-node traffic after second sample = up %d down %d, want 110/55", row.Up, row.Down)
 	}
 }
+
+func TestAgentSyncCountsEachSampleEntryOnce(t *testing.T) {
+	initAgentTestDB(t)
+	node, token, inbound := createAgentNodeWithInbound(t)
+	enrolled := enrollAgent(t, node, token)
+	first, err := (&AgentService{}).Sync(&AgentSyncRequest{NodeId: node.Id, Guid: enrolled.Guid}, enrolled.Secret)
+	if err != nil {
+		t.Fatalf("initial sync: %v", err)
+	}
+
+	repeats := 500
+	sample := &AgentSample{Id: 1}
+	for i := 0; i < repeats; i++ {
+		sample.InboundTraffics = append(sample.InboundTraffics, AgentTrafficEntry{Tag: "edge-vless", Up: 1, Down: 1})
+		sample.ClientTraffics = append(sample.ClientTraffics, AgentClientTraffic{Email: "edge-user@example.com", Up: 1, Down: 1})
+	}
+	if _, err := (&AgentService{}).Sync(&AgentSyncRequest{
+		NodeId: node.Id, Guid: enrolled.Guid, AppliedRevision: first.Revision, Sample: sample,
+	}, enrolled.Secret); err != nil {
+		t.Fatalf("sync repeated sample: %v", err)
+	}
+
+	var refreshed model.Inbound
+	if err := database.GetDB().First(&refreshed, inbound.Id).Error; err != nil {
+		t.Fatalf("reload inbound: %v", err)
+	}
+	if refreshed.Up != 1 || refreshed.Down != 1 {
+		t.Fatalf("inbound traffic = up %d down %d, want 1/1: one reported tag must count once", refreshed.Up, refreshed.Down)
+	}
+	var client xray.ClientTraffic
+	if err := database.GetDB().Where("email = ?", "edge-user@example.com").First(&client).Error; err != nil {
+		t.Fatalf("load client traffic: %v", err)
+	}
+	if client.Up != 1 || client.Down != 1 {
+		t.Fatalf("client traffic = up %d down %d, want 1/1: one reported email must count once", client.Up, client.Down)
+	}
+}

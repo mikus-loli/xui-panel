@@ -281,20 +281,38 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 	if err != nil {
 		return err
 	}
-	inboundTraffics := make([]*xray.Traffic, 0, len(sample.InboundTraffics))
+	// The protocol reports each owned tag/email once per sample; treating a
+	// repeat as a second entry would multiply the very traffic it reports.
+	inboundTraffics := make([]*xray.Traffic, 0, len(tags))
+	seenTags := make(map[string]struct{}, len(tags))
 	for _, t := range sample.InboundTraffics {
 		if _, ok := tags[t.Tag]; !ok || t.Up < 0 || t.Down < 0 || (t.Up == 0 && t.Down == 0) {
 			continue
 		}
-		inboundTraffics = append(inboundTraffics, &xray.Traffic{IsInbound: true, Tag: t.Tag, Up: t.Up, Down: t.Down})
-	}
-	clientTraffics := make([]*xray.ClientTraffic, 0, len(sample.ClientTraffics))
-	for _, t := range sample.ClientTraffics {
-		if _, ok := emails[strings.ToLower(strings.TrimSpace(t.Email))]; !ok ||
-			t.Up < 0 || t.Down < 0 || (t.Up == 0 && t.Down == 0) {
+		if _, dup := seenTags[t.Tag]; dup {
 			continue
 		}
+		seenTags[t.Tag] = struct{}{}
+		inboundTraffics = append(inboundTraffics, &xray.Traffic{IsInbound: true, Tag: t.Tag, Up: t.Up, Down: t.Down})
+		if len(seenTags) == len(tags) {
+			break
+		}
+	}
+	clientTraffics := make([]*xray.ClientTraffic, 0, len(emails))
+	seenEmails := make(map[string]struct{}, len(emails))
+	for _, t := range sample.ClientTraffics {
+		email := strings.ToLower(strings.TrimSpace(t.Email))
+		if _, ok := emails[email]; !ok || t.Up < 0 || t.Down < 0 || (t.Up == 0 && t.Down == 0) {
+			continue
+		}
+		if _, dup := seenEmails[email]; dup {
+			continue
+		}
+		seenEmails[email] = struct{}{}
 		clientTraffics = append(clientTraffics, &xray.ClientTraffic{Email: t.Email, Up: t.Up, Down: t.Down})
+		if len(seenEmails) == len(emails) {
+			break
+		}
 	}
 	onlineEmails := make([]string, 0, len(sample.OnlineEmails))
 	for _, email := range uniqueAgentStrings(sample.OnlineEmails) {
