@@ -60,8 +60,6 @@ func migrationModels() []any {
 		&model.NodeClientTraffic{},
 		&model.NodeClientIp{},
 		&model.ClientGlobalTraffic{},
-		&model.NodePendingReset{},
-		&model.NodePendingDepletion{},
 		&model.OutboundSubscription{},
 		&model.SubBalancer{},
 		&model.TuicTrafficReceipt{},
@@ -265,16 +263,15 @@ func copyTable(src, dst *gorm.DB, mdl any) (int, error) {
 	}
 	order := strings.Join(stmt.Schema.PrimaryFieldDBNames, ", ")
 	table := stmt.Schema.Table
-	switch mdl.(type) {
-	case *model.NodePendingDepletion:
-		// Older backups can predate these tables; the destination starts empty.
-		tables, err := src.Migrator().GetTables()
-		if err != nil {
-			return 0, err
-		}
-		if !slices.Contains(tables, table) {
-			return 0, nil
-		}
+	// A backup can predate any table added since it was taken, so a missing
+	// source table is expected data, not a schema mismatch: restore it empty.
+	tables, err := src.Migrator().GetTables()
+	if err != nil {
+		return 0, err
+	}
+	if !slices.Contains(tables, table) {
+		log.Printf("[migration] source backup has no table %s, restored empty", table)
+		return 0, nil
 	}
 	columns := stmt.Schema.DBNames
 

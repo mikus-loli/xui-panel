@@ -745,9 +745,6 @@ func (s *NodeService) Delete(id int) error {
 		if err := tx.Where("node_id = ?", id).Delete(&model.NodeClientTraffic{}).Error; err != nil {
 			return err
 		}
-		if err := tx.Where("node_id = ?", id).Delete(&model.NodePendingDepletion{}).Error; err != nil {
-			return err
-		}
 		if err := tx.Where("node_id = ?", id).Delete(&model.AgentCommand{}).Error; err != nil {
 			return err
 		}

@@ -91,8 +91,6 @@ func allModels() []any {
 		&model.NodeClientIp{},
 		&model.AgentCommand{},
 		&model.ClientGlobalTraffic{},
-		&model.NodePendingReset{},
-		&model.NodePendingDepletion{},
 		&model.OutboundSubscription{},
 		&model.SubBalancer{},
 		&model.TuicTrafficReceipt{},

@@ -34,7 +34,7 @@ func TestMigrateData_CompositeKeyTableLargerThanBatch(t *testing.T) {
 	}
 	for _, m := range migrationModels() {
 		switch m.(type) {
-		case *model.NodePendingDepletion:
+		case *model.NodeClientTraffic:
 			continue
 		}
 		if err := src.AutoMigrate(m); err != nil {
@@ -73,8 +73,8 @@ func TestMigrateData_CompositeKeyTableLargerThanBatch(t *testing.T) {
 	if got != n {
 		t.Fatalf("client_inbounds rows = %d, want %d", got, n)
 	}
-	if err := dst.Model(&model.NodePendingDepletion{}).Count(&got).Error; err != nil || got != 0 {
-		t.Fatalf("migrated depletion rows = %d, want 0 (%v)", got, err)
+	if err := dst.Model(&model.NodeClientTraffic{}).Count(&got).Error; err != nil || got != 0 {
+		t.Fatalf("migrated node traffic rows = %d, want 0 (%v)", got, err)
 	}
 }
 
@@ -237,28 +237,35 @@ func openCopyTestDB(t *testing.T, path string) *gorm.DB {
 	return db
 }
 
-func TestCopyPendingDepletionsAcceptsLegacySourceAndPreservesNewRows(t *testing.T) {
+func TestCopyTableSkipsTableMissingFromLegacySource(t *testing.T) {
 	src := openCopyTestDB(t, t.TempDir()+"/source.db")
 	dst := openCopyTestDB(t, t.TempDir()+"/destination.db")
-	pending := &model.NodePendingDepletion{NodeID: 1, Email: "pending@example.test", ClientID: 3, Generation: "queue-generation", LastAttemptAt: 17}
-	if err := dst.AutoMigrate(pending); err != nil {
+	row := &model.ClientInbound{ClientId: 1, InboundId: 2}
+	if err := dst.AutoMigrate(row); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := copyTable(src, dst, pending); err != nil || n != 0 {
-		t.Fatalf("copy from source without delete queue: %d rows, %v", n, err)
-	}
-	if err := src.AutoMigrate(pending); err != nil {
+	kept := &model.ClientInbound{ClientId: 3, InboundId: 4}
+	if err := dst.Create(kept).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := src.Create(pending).Error; err != nil {
+	if n, err := copyTable(src, dst, row); err != nil || n != 0 {
+		t.Fatalf("copy from source without node traffic table: %d rows, %v", n, err)
+	}
+	if err := dst.Take(&model.ClientInbound{ClientId: kept.ClientId, InboundId: kept.InboundId}).Error; err != nil {
+		t.Fatalf("destination rows lost by a skipped copy: %v", err)
+	}
+	if err := src.AutoMigrate(row); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := copyTable(src, dst, pending); err != nil || n != 1 {
-		t.Fatalf("copy persisted delete queue: %d rows, %v", n, err)
+	if err := src.Create(row).Error; err != nil {
+		t.Fatal(err)
 	}
-	var got model.NodePendingDepletion
-	if err := dst.Take(&got).Error; err != nil || got != *pending {
-		t.Fatalf("copied depletion intent = %+v, want %+v (%v)", got, pending, err)
+	if n, err := copyTable(src, dst, row); err != nil || n != 1 {
+		t.Fatalf("copy persisted node traffic: %d rows, %v", n, err)
+	}
+	var got model.ClientInbound
+	if err := dst.Take(&got, row.ClientId, row.InboundId).Error; err != nil || got != *row {
+		t.Fatalf("copied client inbound = %+v, want %+v (%v)", got, row, err)
 	}
 }
 
