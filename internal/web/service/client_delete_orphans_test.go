@@ -163,7 +163,6 @@ func TestDeleteOrphansLinearizesWithAttach(t *testing.T) {
 		}
 		for _, pending := range []any{
 			&model.NodePendingReset{NodeId: 7, Email: deleted.Email},
-			&model.NodePendingClientDelete{NodeId: 7, Email: deleted.Email, ClientId: deleted.Id, Generation: "fixture"},
 			&model.NodePendingDepletion{NodeID: 7, Email: deleted.Email},
 		} {
 			if err := db.Create(pending).Error; err != nil {
@@ -207,7 +206,7 @@ func TestDeleteOrphansLinearizesWithAttach(t *testing.T) {
 		if err := db.Where("name = ?", survivor.Group).Take(&group).Error; err != nil || group.ResetUp != -40 || group.ResetDown != -40 {
 			t.Fatalf("group baseline = %+v err=%v", group, err)
 		}
-		for _, pending := range []any{&model.NodePendingReset{}, &model.NodePendingClientDelete{}, &model.NodePendingDepletion{}} {
+		for _, pending := range []any{&model.NodePendingReset{}, &model.NodePendingDepletion{}} {
 			var count int64
 			if err := db.Model(pending).Where("email = ?", deleted.Email).Count(&count).Error; err != nil || count != 1 {
 				t.Fatalf("lost pending %T: count=%d err=%v", pending, count, err)

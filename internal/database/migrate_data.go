@@ -61,7 +61,6 @@ func migrationModels() []any {
 		&model.NodeClientIp{},
 		&model.ClientGlobalTraffic{},
 		&model.NodePendingReset{},
-		&model.NodePendingClientDelete{},
 		&model.NodePendingDepletion{},
 		&model.OutboundSubscription{},
 		&model.SubBalancer{},
@@ -267,7 +266,7 @@ func copyTable(src, dst *gorm.DB, mdl any) (int, error) {
 	order := strings.Join(stmt.Schema.PrimaryFieldDBNames, ", ")
 	table := stmt.Schema.Table
 	switch mdl.(type) {
-	case *model.NodePendingClientDelete, *model.NodePendingDepletion:
+	case *model.NodePendingDepletion:
 		// Older backups can predate these tables; the destination starts empty.
 		tables, err := src.Migrator().GetTables()
 		if err != nil {

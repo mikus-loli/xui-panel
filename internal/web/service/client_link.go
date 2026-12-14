@@ -546,7 +546,6 @@ func (s *ClientService) reconcileInboundLinksBatch(tx *gorm.DB, specs []inboundL
 	toDeleteByIb := make(map[int][]int)
 	toUpdateByFlow := make(map[string]map[int][]int)
 	toInsert := make([]model.ClientInbound, 0, len(allWantedIDs))
-	reattachedByNode := make(map[int][]int)
 	var allDeleted []int
 	var allRelinked []int
 
@@ -595,14 +594,10 @@ func (s *ClientService) reconcileInboundLinksBatch(tx *gorm.DB, specs []inboundL
 				FlowOverride: sp.wantedFlow[id],
 			})
 			allRelinked = append(allRelinked, id)
-			if sp.nodeID != nil {
-				reattachedByNode[*sp.nodeID] = append(reattachedByNode[*sp.nodeID], id)
-			}
 		}
 	}
 
 	allDeleted = uniqueInts(allDeleted)
-	// A restored, still-attached client must lose its legacy mark before it loses its link.
 	if err := clearSyncOrphanMarks(tx, allDeleted); err != nil {
 		return nil, nil, err
 	}
@@ -632,15 +627,6 @@ func (s *ClientService) reconcileInboundLinksBatch(tx *gorm.DB, specs []inboundL
 			DoUpdates: clause.AssignmentColumns([]string{"flow_override"}),
 		}).CreateInBatches(toInsert, 200).Error; err != nil {
 			return nil, nil, err
-		}
-		for nodeID, reattached := range reattachedByNode {
-			for _, batch := range chunkInts(uniqueInts(reattached), sqlInChunk) {
-				emails := tx.Model(&model.ClientRecord{}).Select("email").Where("id IN ?", batch)
-				if err := tx.Where("node_id = ? AND email IN (?)", nodeID, emails).
-					Delete(&model.NodePendingClientDelete{}).Error; err != nil {
-					return nil, nil, err
-				}
-			}
 		}
 	}
 

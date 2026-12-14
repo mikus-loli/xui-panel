@@ -92,7 +92,6 @@ func allModels() []any {
 		&model.AgentCommand{},
 		&model.ClientGlobalTraffic{},
 		&model.NodePendingReset{},
-		&model.NodePendingClientDelete{},
 		&model.NodePendingDepletion{},
 		&model.OutboundSubscription{},
 		&model.SubBalancer{},

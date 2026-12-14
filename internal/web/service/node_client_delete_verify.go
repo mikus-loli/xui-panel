@@ -107,9 +107,8 @@ func (s *XrayService) VerifyNodeClientDeletion(ctx context.Context, email string
 	}
 	if err := readNodeSnapshot(db, func(tx *gorm.DB) error {
 		var blocked string
-		if err := tx.Raw("SELECT CASE WHEN EXISTS(SELECT 1 FROM clients WHERE email = ?) THEN 'desired_record_present' "+
-			"WHEN EXISTS(SELECT 1 FROM node_pending_client_deletes WHERE email = ?) THEN 'child_delete_pending' ELSE '' END",
-			email, email).Scan(&blocked).Error; err != nil {
+		if err := tx.Raw("SELECT CASE WHEN EXISTS(SELECT 1 FROM clients WHERE email = ?) THEN 'desired_record_present' ELSE '' END",
+			email).Scan(&blocked).Error; err != nil {
 			return err
 		}
 		if blocked != "" {
