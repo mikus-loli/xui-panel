@@ -320,6 +320,7 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 			onlineEmails = append(onlineEmails, email)
 		}
 	}
+	s.xrayService.PublishAgentSpeed(n.Id, inboundTraffics, now)
 	if _, _, err := s.inboundService.AddAgentTraffic(n.Id, sample.Id, inboundTraffics, clientTraffics); err != nil {
 		return err
 	}
@@ -328,7 +329,7 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 			return err
 		}
 	}
-	s.xrayService.PublishAgentOnline(n.Id, n.Guid,
+	s.xrayService.PublishAgentOnline(n.Id, effectiveNodeKey(&n),
 		onlineEmails, sample.ActiveInboundTags, now)
 	return nil
 }

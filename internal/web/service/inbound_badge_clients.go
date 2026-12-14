@@ -31,6 +31,7 @@ func (s *InboundService) GetInboundBadgeClients(ctx context.Context, userID, inb
 			Where("user_id = ?", userID).First(&ib, inboundID).Error; err != nil {
 			return err
 		}
+		s.annotateNodeOriginGuid(tx, []*model.Inbound{&ib})
 		now := tx.NowFunc()
 		var emails []string
 		available := inboundSummaryTracksClients(ib.Protocol)

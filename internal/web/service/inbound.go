@@ -227,6 +227,7 @@ func (s *InboundService) GetInbounds(userId int) ([]*model.Inbound, error) {
 		return nil, err
 	}
 	s.annotateLocalOriginGuid(inbounds)
+	s.annotateNodeOriginGuid(database.GetDB(), inbounds)
 	return inbounds, nil
 }
 
@@ -291,6 +292,47 @@ func (s *InboundService) annotateLocalOriginGuid(inbounds []*model.Inbound) {
 	}
 }
 
+// annotateNodeOriginGuid keys node-hosted inbounds under their node's effective
+// attribution GUID; nothing writes OriginNodeGuid since the move subsystem went.
+func (s *InboundService) annotateNodeOriginGuid(db *gorm.DB, inbounds []*model.Inbound) {
+	if len(inbounds) == 0 {
+		return
+	}
+	needed := false
+	for _, ib := range inbounds {
+		if ib.NodeID != nil && ib.OriginNodeGuid == "" {
+			needed = true
+			break
+		}
+	}
+	if !needed {
+		return
+	}
+	var nodes []model.Node
+	if err := db.Model(&model.Node{}).Find(&nodes).Error; err != nil {
+		return
+	}
+	ptrs := make([]*model.Node, len(nodes))
+	for i := range nodes {
+		ptrs[i] = &nodes[i]
+	}
+	ambiguous := ambiguousNodeGuids(ptrs, s.panelGuid())
+	byID := make(map[int]*model.Node, len(ptrs))
+	for _, n := range ptrs {
+		byID[n.Id] = n
+	}
+	for _, ib := range inbounds {
+		if ib.NodeID == nil || ib.OriginNodeGuid != "" {
+			continue
+		}
+		if n, ok := byID[*ib.NodeID]; ok {
+			ib.OriginNodeGuid = effectiveNodeGuid(n, ambiguous)
+		} else {
+			ib.OriginNodeGuid = synthNodeGuid(*ib.NodeID)
+		}
+	}
+}
+
 // GetInboundsSlim returns the same list of inbounds as GetInbounds but
 // strips every per-client field other than email / enable / comment from
 // settings.clients and skips UUID/SubId enrichment on ClientStats. The
@@ -312,6 +354,7 @@ func (s *InboundService) GetInboundsSlim(userId int) ([]*model.Inbound, error) {
 	}
 	s.annotateFallbackParents(db, inbounds)
 	s.annotateLocalOriginGuid(inbounds)
+	s.annotateNodeOriginGuid(db, inbounds)
 	// Top up stats rows owned by sibling inbounds (multi-attached clients)
 	// so the list's depleted/expiring badges see every client; the UUID/SubId
 	// enrichment stays skipped.

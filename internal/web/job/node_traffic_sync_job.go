@@ -3,6 +3,7 @@ package job
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
@@ -10,6 +11,10 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/websocket"
 )
+
+// nodeSpeedPublishWindow is how long an agent speed sample stays broadcastable
+// after its node last reported; it spans several 5s agent sync cycles.
+const nodeSpeedPublishWindow = 15 * time.Second
 
 // NodeTrafficSyncJob keeps agent-owned online state and the shared client
 // depletion checks running without the panel-side node polling it used to do.
@@ -27,6 +32,8 @@ type NodeTrafficSyncJob struct {
 
 	maintaining bool
 	publishing  bool
+
+	publishingSpeed bool
 }
 
 func NewNodeTrafficSyncJob() *NodeTrafficSyncJob {
@@ -73,6 +80,9 @@ func (j *NodeTrafficSyncJob) Run() {
 	})
 	if websocket.HasClients() && !j.inboundService.HasFreshXrayOnlineSample() {
 		j.startPeriodicWorker("local-online-publish", &j.publishing, j.publishLocalOnline)
+	}
+	if websocket.HasClients() && len(nodes) > 0 {
+		j.startPeriodicWorker("node-speed-publish", &j.publishingSpeed, j.publishNodeSpeeds)
 	}
 }
 
@@ -146,5 +156,18 @@ func (j *NodeTrafficSyncJob) publishLocalOnline() {
 		"onlineByGuid":   j.inboundService.GetOnlineClientsByGuid(),
 		"activeInbounds": j.inboundService.GetActiveInboundsByGuid(),
 		"lastOnlineMap":  lastOnline,
+	})
+}
+
+// publishNodeSpeeds broadcasts the merged agent-reported inbound speeds on the
+// job's own cadence. A per-sample publish would clear the other nodes' rows
+// (the dashboard drops in-scope inbounds absent from a payload), and only a
+// ticking job keeps clearing a node that went quiet.
+func (j *NodeTrafficSyncJob) publishNodeSpeeds() {
+	if !websocket.HasClients() {
+		return
+	}
+	websocket.BroadcastTraffic(map[string]any{
+		"nodeTraffics": j.xrayService.NodeInboundSpeeds(nodeSpeedPublishWindow),
 	})
 }

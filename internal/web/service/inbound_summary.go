@@ -45,6 +45,7 @@ func (s *InboundService) GetInboundSummaries(ctx context.Context, userID int) ([
 		return nil, err
 	}
 	s.annotateFallbackParents(db, inbounds)
+	s.annotateNodeOriginGuid(db, inbounds)
 
 	onlineByGUID, activeByGUID := inboundSummaryPresence(settings.guid)
 	onlineSets := make(map[string]map[string]struct{}, len(onlineByGUID))
