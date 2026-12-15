@@ -123,7 +123,7 @@ func (s *ClientService) RepairClientActivationExpiries(afterID int) (int, error)
 }
 
 func (*InboundService) BeginNodeOnlinePoll(nodeID int) xray.NodeOnlinePoll {
-	return currentXrayProcess().BeginNodeOnlinePoll(nodeID)
+	return onlinePresenceProcess().BeginNodeOnlinePoll(nodeID)
 }
 
 func (s *InboundService) GetOnlineClients() []string {
@@ -158,10 +158,7 @@ func (s *InboundService) GetOnlineClients() []string {
 // node-id keying so a client three hops down is attributed to its real node,
 // not the intermediate one it was synced through.
 func (s *InboundService) GetOnlineClientsByGuid() map[string][]string {
-	process := currentXrayProcess()
-	if process == nil {
-		return map[string][]string{}
-	}
+	process := onlinePresenceProcess()
 	out := process.GetMergedNodeTrees()
 	if local, _ := process.LocalOnlineSnapshot(time.Now().UnixMilli(), onlineGracePeriodMs); local != nil {
 		if guid := s.panelGuid(); guid != "" {
@@ -177,10 +174,7 @@ func (s *InboundService) GetOnlineClientsByGuid() map[string][]string {
 // data; an empty slice means idle and nil denotes a confirmed legacy node.
 // The reserved NUL tag marks a partial report: unlisted inbounds remain unknown.
 func (s *InboundService) GetActiveInboundsByGuid() map[string][]string {
-	process := currentXrayProcess()
-	if process == nil {
-		return map[string][]string{}
-	}
+	process := onlinePresenceProcess()
 	out := process.GetMergedActiveInboundTrees()
 	_, active := process.LocalOnlineSnapshot(time.Now().UnixMilli(), onlineGracePeriodMs)
 	if active == nil {
@@ -195,34 +189,23 @@ func (s *InboundService) GetActiveInboundsByGuid() map[string][]string {
 }
 
 func (s *InboundService) SetNodeOnlineTree(nodeID int, tree map[string][]string) {
-	if process := currentXrayProcess(); process != nil {
-		process.SetNodeOnlineTree(nodeID, tree)
-	}
+	onlinePresenceProcess().SetNodeOnlineTree(nodeID, tree)
 }
 
 // GetNodeOnlineTotals returns, per direct node id, how many clients that node reported
 // online on its own core, including those on inbounds this panel does not sync.
 func (s *InboundService) GetNodeOnlineTotals() map[int]int {
-	process := currentXrayProcess()
-	if process == nil {
-		return map[int]int{}
-	}
-	return process.GetNodeOnlineTotals()
+	return onlinePresenceProcess().GetNodeOnlineTotals()
 }
 
 func (s *InboundService) ClearNodeOnlineClients(nodeID int) {
-	if process := currentXrayProcess(); process != nil {
-		process.ClearNodeOnlineClients(nodeID)
-	}
+	onlinePresenceProcess().ClearNodeOnlineClients(nodeID)
 }
 
 // RetainSyncedNodeOnlineClients keeps online clients only for nodes the traffic
 // sync still fetches; a node missing from nodes was deleted.
 func (s *InboundService) RetainSyncedNodeOnlineClients(nodes []*model.Node) {
-	process := currentXrayProcess()
-	if process == nil {
-		return
-	}
+	process := onlinePresenceProcess()
 	synced := make(map[int]bool, len(nodes))
 	for _, n := range nodes {
 		synced[n.Id] = n.Enable && n.Status == "online"

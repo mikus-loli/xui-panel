@@ -808,9 +808,7 @@ func updateNodeEnable(tx *gorm.DB, id int, enable bool) (bool, error) {
 }
 
 func invalidateNodeOnlinePolls(id int) {
-	if process := currentXrayProcess(); process != nil {
-		process.InvalidateNodeOnlinePolls(id)
-	}
+	onlinePresenceProcess().InvalidateNodeOnlinePolls(id)
 }
 
 func (s *NodeService) UpdateHeartbeat(id int, p HeartbeatPatch) error {
