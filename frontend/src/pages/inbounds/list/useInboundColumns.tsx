@@ -101,6 +101,7 @@ function ClientEmailBadge({
   emails,
   title,
   color,
+  prefix,
   suffix,
   count = emails.length,
   id,
@@ -110,6 +111,7 @@ function ClientEmailBadge({
   emails: string[];
   title: string;
   color?: string;
+  prefix?: string;
   suffix?: string;
   count?: number;
   id: number;
@@ -138,6 +140,7 @@ function ClientEmailBadge({
         changeOpen(event.key !== 'Escape' && !open);
       }}
     >
+      {prefix}
       {count}
       {suffix && ` ${suffix}`}
     </Tag>
@@ -491,6 +494,7 @@ export function useInboundColumns({
                   emails={cc.online}
                   color="blue"
                   title={`${t('online')}${onlineScope ? ` ${onlineScope}` : ''}`}
+                  prefix={`${t('online')}: `}
                   suffix={onlineScope}
                 />
               )}

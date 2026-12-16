@@ -335,3 +335,62 @@ it('reports a failed inbound during bulk subscription export and can retry the w
   });
   expect(textbox.value).toBe('https://example.test/sub/first\nhttps://example.test/sub/second');
 });
+
+it('labels a positive online count with the online prefix (summary mode)', async () => {
+  const inbound = {
+    id: 8,
+    protocol: 'vless',
+    remark: 'Busy',
+    tag: 'inbound-8000',
+    port: 8000,
+    enable: true,
+    settings: { clients: [{ email: 'busy@example.test', enable: true, limitIp: 0 }] },
+    streamSettings: { network: 'tcp', security: 'none' },
+    clientStats: [],
+  };
+  const queryClient = makeTestQueryClient();
+  queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
+  const summary = {
+    id: inbound.id,
+    protocol: inbound.protocol,
+    remark: inbound.remark,
+    tag: inbound.tag,
+    port: inbound.port,
+    enable: inbound.enable,
+    listen: '',
+    subSortIndex: 0,
+    trafficReset: 'never',
+    trafficResetDay: 0,
+    lastTrafficResetTime: 0,
+    excludeFromSub: false,
+    shareAddrStrategy: 'node',
+    shareAddr: '',
+    network: 'tcp',
+    security: 'none',
+    udpSupported: false,
+    nodeId: null,
+    originNodeGuid: '',
+    up: 0,
+    down: 0,
+    total: 0,
+    expiryTime: 0,
+    counts: { total: 1, active: 1, disabled: 0, depleted: 0, expiring: 0 },
+    online: 1,
+    onlineAttribution: 'inbound',
+  };
+  queryClient.setQueryData(keys.settings.defaults(), { ipLimitEnable: false });
+  queryClient.setQueryData(keys.hosts.list(), []);
+  queryClient.setQueryData(keys.nodes.list(), []);
+  vi.mocked(HttpUtil.get).mockImplementation(async (url) => {
+    if (url === '/panel/api/inbounds/summary') return new Msg(true, '', [summary]);
+    throw new Error('Unexpected GET ' + url);
+  });
+  renderWithProviders(
+    <MemoryRouter>
+      <InboundsPage summaryMode />
+    </MemoryRouter>,
+    { queryClient },
+  );
+  const row = await screen.findByRole('row', { name: /Busy/ });
+  expect(within(row).getByText('Online: 1')).toBeTruthy();
+});
