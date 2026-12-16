@@ -33,7 +33,7 @@ import {
 import NodeHistoryModal from './NodeHistoryModal';
 import NodeGroupsModal from './NodeGroupsModal';
 import { NetworkSpeedValues } from './NodeNetworkSpeed';
-import { liveTelemetry, useTelemetryClock } from './fleetTelemetry';
+import { liveTelemetry, useTelemetryClock, visibleNodeTraffic } from './fleetTelemetry';
 import type { NodeTelemetry } from '@/generated/types';
 import { SizeFormatter } from '@/utils';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
@@ -591,27 +591,25 @@ export default function NodeList({
         title: t('pages.inbounds.traffic'),
         onHeaderCell: () => ({ title: t('pages.nodes.networkSpeed') }),
         onCell: labelled(t('pages.inbounds.traffic')),
-        render: (_value, row) => (
-          <NetworkSpeedValues
-            up={
-              row.node.unavailableMetrics?.includes('netUp')
-                ? undefined
-                : (row.telemetry?.netUp ?? row.heartbeatMetrics?.netUp)
-            }
-            down={
-              row.node.unavailableMetrics?.includes('netDown')
-                ? undefined
-                : (row.telemetry?.netDown ?? row.heartbeatMetrics?.netDown)
-            }
-            uploadFirst
-          />
-        ),
+        render: (_value, row) => {
+          const traffic = visibleNodeTraffic(row.node, now, nodesUpdatedAt);
+          return <NetworkSpeedValues up={traffic.netUp} down={traffic.netDown} uploadFirst />;
+        },
       },
       {
         key: 'xray',
         title: t('pages.nodes.xrayVersion'),
         onCell: labelled(t('pages.nodes.xrayVersion')),
-        render: (_value, row) => <bdi>{row.node.xrayVersion || '—'}</bdi>,
+        render: (_value, row) =>
+          row.node.xrayVersion ? (
+            <Tooltip title={row.node.xrayVersion}>
+              <bdi className="node-version" title={row.node.xrayVersion}>
+                {row.node.xrayVersion}
+              </bdi>
+            </Tooltip>
+          ) : (
+            <bdi>—</bdi>
+          ),
       },
       {
         key: 'agentVersion',
@@ -681,6 +679,8 @@ export default function NodeList({
   }, [
     moveOrder,
     movingNode,
+    now,
+    nodesUpdatedAt,
     onDelete,
     onEdit,
     onMove,
@@ -800,7 +800,15 @@ export default function NodeList({
                 {
                   key: 'xray',
                   label: t('pages.nodes.xrayVersion'),
-                  children: <bdi>{historyNode.xrayVersion || '—'}</bdi>,
+                  children: historyNode.xrayVersion ? (
+                    <Tooltip title={historyNode.xrayVersion}>
+                      <bdi className="node-version" title={historyNode.xrayVersion}>
+                        {historyNode.xrayVersion}
+                      </bdi>
+                    </Tooltip>
+                  ) : (
+                    <bdi>—</bdi>
+                  ),
                 },
                 {
                   key: 'agent',

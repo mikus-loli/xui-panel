@@ -6,14 +6,6 @@ import NodeSummary from '@/pages/nodes/NodeSummary';
 import type { NodeRecord } from '@/schemas/node';
 import { renderWithProviders } from './test-utils';
 
-const counts = {
-  inboundCount: 1,
-  clientCount: 2,
-  activeCount: 2,
-  disabledCount: 0,
-  depletedCount: 0,
-  onlineCount: 1,
-};
 const noop = () => {};
 const actions = {
   onAddAgent: noop,
@@ -59,21 +51,26 @@ it('totals clients and live throughput in the summary, dropping a node once its 
   vi.useFakeTimers();
   try {
     const now = Date.now();
-    const node = (id: number, name: string, age: number, netDown: number): NodeRecord => ({
+    const node = (
+      id: number,
+      name: string,
+      age: number,
+      netDown: number,
+      clients: number,
+      online: number,
+    ): NodeRecord => ({
       id,
       name,
       enable: true,
       status: 'online',
+      clientCount: clients,
+      onlineCount: online,
       telemetry: { sampledAt: now - age, sampleAgeMillis: age, netUp: 0, netDown },
     });
-    const nodes = [node(1, 'aging', 29_500, 1024), node(2, 'fresh', 0, 2048)];
+    const nodes = [node(1, 'aging', 29_500, 1024, 2, 1), node(2, 'fresh', 0, 2048, 5, 0)];
     renderWithProviders(
       <>
-        <NodeSummary
-          nodes={nodes}
-          fleet={{ ...counts, clientCount: 7100, onlineCount: 210 }}
-          nodesUpdatedAt={now}
-        />
+        <NodeSummary nodes={nodes} nodesUpdatedAt={now} />
         <NodeList {...actions} nodes={nodes} nodesUpdatedAt={now} />
       </>,
     );
@@ -82,8 +79,8 @@ it('totals clients and live throughput in the summary, dropping a node once its 
       (card.getByText(title).closest('.ant-statistic') as HTMLElement).querySelector(
         '.ant-statistic-content-' + part,
       )?.textContent;
-    expect(tile('Clients', 'value')).toBe('7,100');
-    expect(card.getByRole('img', { name: '210 Online' }).textContent).toBe('210');
+    expect(tile('Clients', 'value')).toBe('7');
+    expect(card.getByRole('img', { name: '1 Online' }).textContent).toBe('1');
     expect(tile('Network speed', 'value')).toContain('3.00 KB/s');
     act(() => vi.advanceTimersByTime(501));
     expect(tile('Network speed', 'value')).toContain('2.00 KB/s');
@@ -93,6 +90,36 @@ it('totals clients and live throughput in the summary, dropping a node once its 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('derives the summary tiles from the same client, heartbeat and availability fallback as the rows', () => {
+  renderWithProviders(
+    <NodeSummary
+      nodes={[
+        {
+          id: 1,
+          name: 'agent-edge',
+          kind: 'agent',
+          enable: true,
+          status: 'online',
+          clientCount: 3,
+          onlineCount: 2,
+          netUp: 1000,
+          netDown: 2048,
+          unavailableMetrics: ['netUp'],
+        },
+      ]}
+    />,
+  );
+  const card = within(document.querySelector('.summary-card') as HTMLElement);
+  const tile = (title: string, part?: 'value' | 'suffix') =>
+    (card.getByText(title).closest('.ant-statistic') as HTMLElement).querySelector(
+      '.ant-statistic-content' + (part ? '-' + part : ''),
+    )?.textContent;
+  expect(tile('Clients', 'value')).toBe('3');
+  expect(card.getByRole('img', { name: '2 Online' }).textContent).toBe('2');
+  expect(tile('Network speed')).toContain('—');
+  expect(tile('Network speed')).toContain('2.00 KB/s');
 });
 
 it('colours the status label green only for a healthy online node', () => {

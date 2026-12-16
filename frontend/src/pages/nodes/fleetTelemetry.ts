@@ -30,6 +30,30 @@ export function liveTelemetry(
     : undefined;
 }
 
+interface TrafficSource {
+  kind?: string;
+  enable?: boolean;
+  status?: string;
+  telemetry?: NodeTelemetry | null;
+  netUp?: number;
+  netDown?: number;
+  unavailableMetrics?: string[];
+}
+
+export function visibleNodeTraffic(node: TrafficSource, now: number, receivedAt?: number) {
+  const sample = liveTelemetry(node, now, receivedAt);
+  const heartbeat =
+    node.kind === 'agent' && node.enable !== false && node.status === 'online' ? node : undefined;
+  return {
+    netUp: node.unavailableMetrics?.includes('netUp')
+      ? undefined
+      : (sample?.netUp ?? heartbeat?.netUp),
+    netDown: node.unavailableMetrics?.includes('netDown')
+      ? undefined
+      : (sample?.netDown ?? heartbeat?.netDown),
+  };
+}
+
 export function useTelemetryClock(
   samples: readonly (NodeTelemetry | null | undefined)[],
   receivedAt?: number,

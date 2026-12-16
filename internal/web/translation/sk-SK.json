@@ -1223,10 +1223,10 @@
       "removeFromGroupTitle": "Odobrať klientov zo skupiny „{name}“",
       "removeFromGroupDesc": "Vyberte členov, ktorých chcete odobrať zo skupiny. Samotní klienti zostanú zachovaní. Na ich úplné odstránenie použite akciu „Odstrániť klientov v skupine“.",
       "removeFromGroupResult": "Odobraté zo skupiny {name}: {count}.",
-      "hostRules": "Host rules",
-      "hostRulesHint": "Select the host rules every client in this group should receive. These replace the inbound's default host pool for members; other clients are unaffected.",
-      "hostRulesPlaceholder": "Select host rules",
-      "hostRulesSaved": "Host rules updated for {name}."
+      "hostRules": "Pravidlá hostiteľa",
+      "hostRulesHint": "Vyberte pravidlá hostiteľa, ktoré má dostať každý klient v tejto skupine. Pre členov nahrádzajú predvolený fond hostiteľov inboundu; ostatní klienti zostanú nedotknutí.",
+      "hostRulesPlaceholder": "Vyberte pravidlá hostiteľa",
+      "hostRulesSaved": "Pravidlá hostiteľa aktualizované pre {name}."
     },
     "hosts": {
       "addressActions": {
@@ -2139,13 +2139,13 @@
       "subHostSortInbound": "Poradie inboundov (predvolené)",
       "subHostSortHosts": "Poradie hostiteľov",
       "subHostSortModeDesc": "Poradie hostiteľov sa riadi stránkou Hostitelia naprieč inboundmi. Určuje poradie, ktoré odosiela server; klientske aplikácie môžu použiť vlastné triedenie.",
-      "inboundListOrder": "Inbound list order",
-      "inboundListOrderDesc": "Default order of the inbound list in the panel. Applies to local inbounds and to inbounds adopted from all nodes.",
+      "inboundListOrder": "Poradie zoznamu prichádzajúcich",
+      "inboundListOrderDesc": "Predvolené poradie zoznamu prichádzajúcich v paneli. Platí pre miestne prichádzajúce a prichádzajúce prevzaté zo všetkých uzlov.",
       "inboundListOrderOptionId": "ID",
-      "inboundListOrderOptionRemark": "Remark",
+      "inboundListOrderOptionRemark": "Názov",
       "inboundListOrderOptionPort": "Port",
-      "inboundListOrderOptionProtocol": "Protocol",
-      "inboundListOrderOptionSubSortIndex": "Subscription order",
+      "inboundListOrderOptionProtocol": "Protokol",
+      "inboundListOrderOptionSubSortIndex": "Poradie odberu",
       "wechatSettings": "Oznámenia WeChat",
       "wechatEnable": "Zapnúť oznámenia WeChat",
       "wechatEnableDesc": "Posielať upozornenia cez robota skupiny WeCom alebo kompatibilnú webhook bránu.",

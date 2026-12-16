@@ -1011,6 +1011,32 @@ describe('genInboundLinks orchestrator', () => {
       expect(block).toMatchSnapshot();
     });
   }
+
+  it('falls back to the single-user Shadowsocks link when the inbound has no client rows', () => {
+    const [, raw] = fixturesForProtocol('shadowsocks')[0];
+    const noClients = {
+      ...raw,
+      settings: { ...(raw.settings as Record<string, unknown>), clients: [] },
+    };
+    const inbound = InboundSchema.parse(noClients);
+
+    const block = genInboundLinks({
+      inbound,
+      remark: 'single-user',
+      hostOverride: 'example.test',
+      fallbackHostname: 'fallback.test',
+    });
+    expect(block).toBe(
+      genShadowsocksLink({
+        inbound,
+        address: 'example.test',
+        port: inbound.port,
+        forceTls: 'same',
+        remark: 'single-user',
+      }),
+    );
+    expect(block).toMatch(/^ss:\/\/2022-blake3-aes-256-gcm:/);
+  });
 });
 
 describe('genShadowsocksLink', () => {

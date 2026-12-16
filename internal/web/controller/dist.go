@@ -93,6 +93,15 @@ func pwaHeadInjection(basePath, pageName string) []byte {
 	return []byte(`<link rel="manifest" href="` + htmlpkg.EscapeString(basePath+"manifest.webmanifest") + `"><script data-cfasync="false" defer src="` + htmlpkg.EscapeString(basePath+"pwa-register.js") + `"></script>`)
 }
 
+func rewriteRootAssetURLs(body []byte, basePath string) []byte {
+	if basePath == "" || basePath == "/" {
+		return body
+	}
+	body = bytes.ReplaceAll(body, []byte(`src="/assets/`), []byte(`src="`+basePath+`assets/`))
+	body = bytes.ReplaceAll(body, []byte(`href="/assets/`), []byte(`href="`+basePath+`assets/`))
+	return bytes.ReplaceAll(body, []byte(`href="/favicon.ico"`), []byte(`href="`+basePath+`favicon.ico"`))
+}
+
 func serveDistPage(c *gin.Context, name string) {
 	body, err := fs.ReadFile(distFS, "dist/"+name)
 	if err != nil {
@@ -105,10 +114,7 @@ func serveDistPage(c *gin.Context, name string) {
 		basePath = "/"
 	}
 
-	if basePath != "/" {
-		body = bytes.ReplaceAll(body, []byte(`src="/assets/`), []byte(`src="`+basePath+`assets/`))
-		body = bytes.ReplaceAll(body, []byte(`href="/assets/`), []byte(`href="`+basePath+`assets/`))
-	}
+	body = rewriteRootAssetURLs(body, basePath)
 
 	jsEscape := strings.NewReplacer(
 		`\`, `\\`,

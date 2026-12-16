@@ -698,9 +698,10 @@ func TestCheckPortConflict_ReservedAPIPortBlockedLocal(t *testing.T) {
 	}
 }
 
-// nodes run their own Xray with their own API port, so a node inbound on the
-// central panel's reserved API port must be allowed.
-func TestCheckPortConflict_ReservedAPIPortAllowedOnNode(t *testing.T) {
+// node configs keep the internal tag "api" inbound (GetAgentConfig preserves
+// it), so a node-hosted inbound on the same loopback TCP port would make that
+// node's Xray bind the port twice and must conflict too.
+func TestCheckPortConflict_ReservedAPIPortBlockedOnNode(t *testing.T) {
 	setupConflictDB(t)
 
 	svc := &InboundService{}
@@ -712,8 +713,15 @@ func TestCheckPortConflict_ReservedAPIPortAllowedOnNode(t *testing.T) {
 		StreamSettings: `{"network":"tcp"}`,
 		NodeID:         new(1),
 	}
-	if got, err := svc.checkPortConflict(candidate, 0); err != nil || got != nil {
-		t.Fatalf("node inbound on the reserved API port must be allowed; got=%v err=%v", got, err)
+	got, err := svc.checkPortConflict(candidate, 0)
+	if err != nil {
+		t.Fatalf("checkPortConflict: %v", err)
+	}
+	if got == nil {
+		t.Fatalf("node inbound on the reserved API port %d must conflict", defaultXrayAPIPort)
+	}
+	if msg := got.String(); !strings.Contains(msg, "api") {
+		t.Fatalf("conflict message should name the api inbound; got %q", msg)
 	}
 }
 

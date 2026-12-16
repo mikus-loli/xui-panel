@@ -99,6 +99,9 @@
   color: var(--ant-color-text-tertiary);
   font-family: var(--ant-font-family-code, monospace);
 }
+.node-version {
+  overflow-wrap: anywhere;
+}
 .node-online-count {
   margin-inline-start: 6px;
   color: var(--ant-color-success);

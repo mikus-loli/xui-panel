@@ -2,8 +2,8 @@ export const AGENT_DATA_DIR = '/etc/x-ui-agent';
 export const AGENT_CONFIG_PATH = `${AGENT_DATA_DIR}/config.json`;
 export const AGENT_COMMAND = `xui-agent -config ${AGENT_CONFIG_PATH}`;
 
-// install-agent.sh lives in the agent repository and defaults to its dev
-// channel; the running panel cannot discover either on its own.
+// install-agent.sh lives in the agent repository and installs its latest stable
+// release; the running panel cannot discover that URL's target on its own.
 const AGENT_INSTALL_REPO = 'mikus-loli/xui-agent';
 const AGENT_INSTALL_REF = 'main';
 export const AGENT_INSTALL_SCRIPT_URL = `https://raw.githubusercontent.com/${AGENT_INSTALL_REPO}/${AGENT_INSTALL_REF}/install-agent.sh`;

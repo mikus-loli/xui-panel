@@ -259,9 +259,13 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 	// shared row then carried the node inbound's id (AddClientStat used to use
 	// OnConflict DoNothing and never refreshed it; it now refreshes inbound_id on
 	// conflict, but this filter was removed rather than relying on that ordering).
-	for _, batch := range chunkStrings(emails, sqlInChunk) {
+	normalizedEmails := make([]string, 0, len(emails))
+	for _, email := range emails {
+		normalizedEmails = append(normalizedEmails, normalizeClientEmail(email))
+	}
+	for _, batch := range chunkStrings(normalizedEmails, sqlInChunk) {
 		var page []*xray.ClientTraffic
-		if err = tx.Model(xray.ClientTraffic{}).Where("email IN ?", batch).Find(&page).Error; err != nil {
+		if err = tx.Model(xray.ClientTraffic{}).Where("LOWER(email) IN ?", batch).Find(&page).Error; err != nil {
 			return err
 		}
 		dbClientTraffics = append(dbClientTraffics, page...)
@@ -279,11 +283,14 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 		return err
 	}
 
-	// Index by email for O(N) merge.
+	// Index by normalized email for O(N) merge. The stored client row may carry
+	// the client's original casing, so both sides are folded to the same key;
+	// otherwise a case-only difference between an agent report and the stored
+	// row silently dropped the traffic.
 	trafficByEmail := make(map[string]*xray.ClientTraffic, len(traffics))
 	for i := range traffics {
 		if traffics[i] != nil {
-			trafficByEmail[traffics[i].Email] = traffics[i]
+			trafficByEmail[normalizeClientEmail(traffics[i].Email)] = traffics[i]
 		}
 	}
 	now := time.Now().UnixMilli()
@@ -293,7 +300,7 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 	// deadlock. An atomic "SET up = up + ?" never holds a row lock across a
 	// subsequent lock acquisition, so concurrent writers cannot deadlock.
 	for _, ct := range dbClientTraffics {
-		t, ok := trafficByEmail[ct.Email]
+		t, ok := trafficByEmail[normalizeClientEmail(ct.Email)]
 		if !ok || (t.Up == 0 && t.Down == 0) {
 			continue
 		}
@@ -336,13 +343,14 @@ func (s *InboundService) addAgentNodeClientTraffic(tx *gorm.DB, nodeID int, traf
 		if traffic == nil || traffic.Email == "" || (traffic.Up == 0 && traffic.Down == 0) {
 			continue
 		}
+		email := normalizeClientEmail(traffic.Email)
 		updated := tx.Exec(
 			fmt.Sprintf(
-				`UPDATE node_client_traffics SET up = %s, down = %s WHERE node_id = ? AND email = ?`,
+				`UPDATE node_client_traffics SET up = %s, down = %s WHERE node_id = ? AND LOWER(email) = ?`,
 				database.ClampedAddExpr("up"),
 				database.ClampedAddExpr("down"),
 			),
-			traffic.Up, traffic.Down, nodeID, traffic.Email,
+			traffic.Up, traffic.Down, nodeID, email,
 		)
 		if updated.Error != nil {
 			return fmt.Errorf("update node traffic for %s: %w", traffic.Email, updated.Error)
@@ -352,12 +360,16 @@ func (s *InboundService) addAgentNodeClientTraffic(tx *gorm.DB, nodeID int, traf
 		}
 		if err := tx.Exec(
 			`INSERT INTO node_client_traffics (node_id, email, up, down, dipped_while_frozen) VALUES (?, ?, ?, ?, ?)`,
-			nodeID, traffic.Email, traffic.Up, traffic.Down, false,
+			nodeID, email, traffic.Up, traffic.Down, false,
 		).Error; err != nil {
 			return fmt.Errorf("record node traffic for %s: %w", traffic.Email, err)
 		}
 	}
 	return nil
+}
+
+func normalizeClientEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
 }
 
 func canonicalizeClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) ([]*xray.ClientTraffic, error) {
@@ -366,7 +378,7 @@ func canonicalizeClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) ([]*
 		if traffic == nil {
 			continue
 		}
-		email := traffic.Email
+		email := normalizeClientEmail(traffic.Email)
 		if traffic.TuicTrafficID > 0 {
 			var owner xray.ClientTraffic
 			err := tx.Select("email").Where("id = ?", traffic.TuicTrafficID).Take(&owner).Error
@@ -376,7 +388,7 @@ func canonicalizeClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) ([]*
 			if err != nil {
 				return nil, err
 			}
-			email = owner.Email
+			email = normalizeClientEmail(owner.Email)
 		}
 		current := byEmail[email]
 		if current == nil {
@@ -1353,11 +1365,15 @@ func (s *InboundService) BumpClientsLastOnline(emails []string) error {
 	if len(uniq) == 0 {
 		return nil
 	}
+	normalized := make([]string, 0, len(uniq))
+	for _, email := range uniq {
+		normalized = append(normalized, normalizeClientEmail(email))
+	}
 	now := time.Now().UnixMilli()
 	return submitTrafficWrite(func() error {
 		db := database.GetDB()
-		for _, batch := range chunkStrings(uniq, sqliteMaxVars) {
-			if err := db.Model(xray.ClientTraffic{}).Where("email IN ?", batch).Update("last_online", now).Error; err != nil {
+		for _, batch := range chunkStrings(normalized, sqliteMaxVars) {
+			if err := db.Model(xray.ClientTraffic{}).Where("LOWER(email) IN ?", batch).Update("last_online", now).Error; err != nil {
 				return err
 			}
 		}

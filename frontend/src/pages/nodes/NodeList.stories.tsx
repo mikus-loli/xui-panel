@@ -6,14 +6,6 @@ import type { NodeRecord } from '@/schemas/node';
 import NodeList from './NodeList';
 import NodeSummary from './NodeSummary';
 
-const counts = {
-  clientCount: 7100,
-  inboundCount: 40,
-  activeCount: 6050,
-  disabledCount: 50,
-  depletedCount: 1000,
-  onlineCount: 210,
-};
 const noop = () => {};
 
 function Fixture({ rtl }: { rtl?: boolean }) {
@@ -84,7 +76,7 @@ function Fixture({ rtl }: { rtl?: boolean }) {
   return (
     <ConfigProvider direction={rtl ? 'rtl' : 'ltr'}>
       <div dir={rtl ? 'rtl' : 'ltr'} className="nodes-story">
-        <NodeSummary nodes={nodes} fleet={counts} nodesUpdatedAt={now} />
+        <NodeSummary nodes={nodes} nodesUpdatedAt={now} />
         <NodeList
           nodes={nodes}
           onAddAgent={noop}
@@ -106,8 +98,8 @@ type Story = StoryObj<typeof meta>;
 export const Desktop: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('7,100')).toBeVisible();
-    await expect(canvas.getByRole('img', { name: '210 Online' })).toBeVisible();
+    await expect(canvas.getByText('3,077')).toBeVisible();
+    await expect(canvas.getByRole('img', { name: '31 Online' })).toBeVisible();
     const edge = canvas.getByRole('row', { name: /Finland edge/ });
     const status = within(edge).getByRole('button', { name: 'Online' });
     await userEvent.click(status);

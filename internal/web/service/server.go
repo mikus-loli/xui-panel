@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -1075,35 +1076,76 @@ func (s *ServerService) restartXrayService(origin XrayOrigin) error {
 	return nil
 }
 
-func (s *ServerService) downloadXRay(version string) (string, error) {
-	osName := runtime.GOOS
-	arch := runtime.GOARCH
+// xrayUpdateTarget returns the archive entry and the on-disk binary name an
+// update should install for the given platform. The old Windows branch hardcoded
+// xray-windows-amd64.exe, so every Windows architecture installed an amd64
+// binary and 386/arm64 builds never updated to their own executable.
+func xrayUpdateTarget(goos, goarch, goarm string) (zipName, targetName string) {
+	zipName = "xray"
+	if goos == "windows" {
+		zipName = "xray.exe"
+	}
+	targetName = xray.BinaryNameFor(goos, goarch, goarm)
+	if goos == "windows" {
+		// Windows CreateProcess appends .exe when the image name has no
+		// extension, so the on-disk binary must carry the platform suffix.
+		targetName += ".exe"
+	}
+	return zipName, targetName
+}
 
-	switch osName {
+func buildGOARM() string {
+	if runtime.GOARCH != "arm" {
+		return ""
+	}
+	if info, ok := debug.ReadBuildInfo(); ok {
+		for _, setting := range info.Settings {
+			if setting.Key == "GOARM" {
+				return setting.Value
+			}
+		}
+	}
+	return ""
+}
+
+// xrayReleaseArchiveName maps a Go platform to the Xray release archive name.
+// runtime.GOARCH is "arm" for every 32-bit ARM build; the release archive
+// distinguishes GOARM variants (arm32-v5/v6/v7a), so an explicit "arm" platform
+// defaults to v7a. The old switch only knew armv5/6/7 (values Go never reports
+// as GOARCH), so 32-bit ARM asked for the nonexistent Xray-linux-arm.zip.
+func xrayReleaseArchiveName(goos, goarch, goarm string) string {
+	osName := goos
+	switch goos {
 	case "darwin":
 		osName = "macos"
 	case "windows":
 		osName = "windows"
 	}
-
-	switch arch {
+	arch := goarch
+	switch goarch {
 	case "amd64":
 		arch = "64"
 	case "arm64":
 		arch = "arm64-v8a"
-	case "armv7":
-		arch = "arm32-v7a"
-	case "armv6":
-		arch = "arm32-v6"
-	case "armv5":
-		arch = "arm32-v5"
 	case "386":
 		arch = "32"
 	case "s390x":
 		arch = "s390x"
+	case "arm":
+		switch goarm {
+		case "5":
+			arch = "arm32-v5"
+		case "6":
+			arch = "arm32-v6"
+		default:
+			arch = "arm32-v7a"
+		}
 	}
+	return fmt.Sprintf("Xray-%s-%s.zip", osName, arch)
+}
 
-	fileName := fmt.Sprintf("Xray-%s-%s.zip", osName, arch)
+func (s *ServerService) downloadXRay(version string) (string, error) {
+	fileName := xrayReleaseArchiveName(runtime.GOOS, runtime.GOARCH, buildGOARM())
 	url := fmt.Sprintf("%s/%s/%s", xrayDownloadURL, version, fileName)
 	client := s.settingService.NewProxiedHTTPClient(60 * time.Second)
 	req, reqErr := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
@@ -1280,10 +1322,8 @@ func (s *ServerService) UpdateXray(version string) error {
 		return tmpPath, nil
 	}
 
-	zipName, target := "xray", xray.GetBinaryPath()
-	if runtime.GOOS == "windows" {
-		zipName, target = "xray.exe", filepath.Join(config.GetBinFolderPath(), "xray-windows-amd64.exe")
-	}
+	zipName, targetName := xrayUpdateTarget(runtime.GOOS, runtime.GOARCH, buildGOARM())
+	target := filepath.Join(config.GetBinFolderPath(), targetName)
 	staged, err := stageZipFile(zipName, target)
 	if err != nil {
 		return err

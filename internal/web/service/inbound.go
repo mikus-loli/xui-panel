@@ -1922,6 +1922,8 @@ func (s *InboundService) GetInboundDetail(id int) (*model.Inbound, error) {
 	}
 	s.enrichClientStats(db, []*model.Inbound{inbound})
 	s.overlayInboundsClientStats(db, []*model.Inbound{inbound})
+	s.annotateLocalOriginGuid([]*model.Inbound{inbound})
+	s.annotateNodeOriginGuid(db, []*model.Inbound{inbound})
 	return inbound, nil
 }
 

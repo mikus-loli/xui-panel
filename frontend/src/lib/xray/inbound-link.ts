@@ -1737,7 +1737,7 @@ export function genInboundLinks(input: GenInboundLinksInput): string {
   if (hasNoLinkFormat(inbound)) return '';
   const addr = resolveAddr(inbound, hostOverride, fallbackHostname);
   const clients = getInboundClients(inbound);
-  if (clients) {
+  if (clients && clients.length > 0) {
     const links: string[] = [];
     for (const client of clients) {
       const entries = genAllLinks({ inbound, remark, client, hostOverride, fallbackHostname });

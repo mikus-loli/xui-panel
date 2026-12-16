@@ -15,6 +15,7 @@ func TestServePWAAssets(t *testing.T) {
 		"dist/manifest.webmanifest": &fstest.MapFile{Data: []byte(`{"name":"3x-ui"}`)},
 		"dist/pwa-register.js":      &fstest.MapFile{Data: []byte("register")},
 		"dist/service-worker.js":    &fstest.MapFile{Data: []byte("worker")},
+		"dist/favicon.ico":          &fstest.MapFile{Data: []byte("icon")},
 		"dist/icons/3x-ui-192.png":  &fstest.MapFile{Data: []byte("icon-192")},
 		"dist/icons/3x-ui-512.png":  &fstest.MapFile{Data: []byte("icon-512")},
 	}
@@ -29,6 +30,7 @@ func TestServePWAAssets(t *testing.T) {
 		{name: "manifest", handler: ServePWAManifest, contentType: "application/manifest+json; charset=utf-8", body: `{"name":"3x-ui"}`},
 		{name: "registration", handler: ServePWARegister, contentType: "application/javascript; charset=utf-8", body: "register"},
 		{name: "worker", handler: ServePWAServiceWorker, contentType: "application/javascript; charset=utf-8", body: "worker"},
+		{name: "favicon", handler: ServeFavicon, contentType: "image/x-icon", body: "icon"},
 	}
 
 	for _, test := range tests {

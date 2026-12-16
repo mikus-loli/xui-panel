@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -24,13 +25,40 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 )
 
+// BinaryNameFor returns the Xray binary filename for the running OS and the
+// requested architecture. The 32-bit ARM build needs the GOARM variant to pick
+// the right release; arm32 is only the last-resort fallback for callers that
+// cannot read it.
+func BinaryNameFor(goos, goarch, goarm string) string {
+	arch := goarch
+	switch goarch {
+	case "arm":
+		switch goarm {
+		case "5":
+			arch = "arm32-v5"
+		case "6":
+			arch = "arm32-v6"
+		default:
+			arch = "arm32-v7a"
+		}
+	}
+	return fmt.Sprintf("xray-%s-%s", goos, arch)
+}
+
 // GetBinaryName returns the Xray binary filename for the current OS and architecture.
 func GetBinaryName() string {
-	arch := runtime.GOARCH
-	if arch == "arm" {
-		arch = "arm32"
+	goarm := ""
+	if runtime.GOARCH == "arm" {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			for _, setting := range info.Settings {
+				if setting.Key == "GOARM" {
+					goarm = setting.Value
+					break
+				}
+			}
+		}
 	}
-	return fmt.Sprintf("xray-%s-%s", runtime.GOOS, arch)
+	return BinaryNameFor(runtime.GOOS, runtime.GOARCH, goarm)
 }
 
 // GetBinaryPath returns the full path to the Xray binary executable.
@@ -71,7 +99,9 @@ func GetIPLimitBannedPrevLogPath() string {
 func getLogPath(key string) (string, error) {
 	config, err := os.ReadFile(GetConfigPath())
 	if err != nil {
-		logger.Warningf("Failed to read configuration file: %s", err)
+		if !errors.Is(err, os.ErrNotExist) {
+			logger.Warningf("Failed to read configuration file: %s", err)
+		}
 		return "", err
 	}
 
@@ -811,6 +841,11 @@ func (p *Process) ClearNodeOnlineClients(nodeID int) {
 	p.onlineMu.Lock()
 	defer p.onlineMu.Unlock()
 	p.clearNodeOnlineClients(nodeID)
+	// The tree and its observation must disappear together; a still-fresh
+	// sample would otherwise report online totals with no live attribution.
+	delete(p.nodeOnlineSamples, nodeID)
+	delete(p.nodeOnlineGenerations, nodeID)
+	delete(p.nodePresenceGenerations, nodeID)
 }
 
 func (p *Process) clearNodeOnlineClients(nodeID int) {
@@ -868,6 +903,114 @@ func (p *Process) RetainNodeOnlineClients(keep func(nodeID int) bool) {
 			p.clearNodeOnlineClients(id)
 		}
 	}
+}
+
+// TransferNodeOnlineState copies the per-node online state (trees, totals,
+// samples and poll generations) from p into dst. It is used when the panel's
+// local core is replaced or removed: node/agent online data must survive a core
+// restart, and master-only panels keep it in the standing presence store. The
+// source is left untouched, so replacing or restoring a process never tears the
+// state down under a concurrent reader. Existing destination entries are
+// overwritten: the source is the current holder of live state.
+func (p *Process) TransferNodeOnlineState(dst *Process) {
+	if p == nil || dst == nil || p == dst {
+		return
+	}
+	p.onlineMu.RLock()
+	defer p.onlineMu.RUnlock()
+	dst.onlineMu.Lock()
+	defer dst.onlineMu.Unlock()
+
+	// The source is the only holder of live presence/online state: replace the
+	// destination maps outright so state cleared or expired on the source cannot
+	// survive in another process across repeated core swaps. Poll generations and
+	// the sequence are monotonic, so the destination keeps the higher values.
+	replaceTreeMap := func(src, dst *map[int]map[string][]string) {
+		if len(*src) == 0 {
+			*dst = nil
+			return
+		}
+		out := make(map[int]map[string][]string, len(*src))
+		for id, tree := range *src {
+			out[id] = cloneNodeOnlineTree(tree)
+		}
+		*dst = out
+	}
+	replaceTreeMap(&p.nodeOnlineTrees, &dst.nodeOnlineTrees)
+	replaceTreeMap(&p.nodeActiveInboundTrees, &dst.nodeActiveInboundTrees)
+
+	if len(p.nodeOnlineTotals) == 0 {
+		dst.nodeOnlineTotals = nil
+	} else {
+		out := make(map[int]int, len(p.nodeOnlineTotals))
+		for id, total := range p.nodeOnlineTotals {
+			out[id] = total
+		}
+		dst.nodeOnlineTotals = out
+	}
+	if len(p.nodeOnlineSamples) == 0 {
+		dst.nodeOnlineSamples = nil
+	} else {
+		out := make(map[int]nodeOnlineSample, len(p.nodeOnlineSamples))
+		for id, sample := range p.nodeOnlineSamples {
+			out[id] = cloneNodeOnlineSample(sample)
+		}
+		dst.nodeOnlineSamples = out
+	}
+	if len(p.nodePresenceCapable) == 0 {
+		dst.nodePresenceCapable = nil
+	} else {
+		out := make(map[int]bool, len(p.nodePresenceCapable))
+		for id, capable := range p.nodePresenceCapable {
+			out[id] = capable
+		}
+		dst.nodePresenceCapable = out
+	}
+	copyGenerationMap := func(src, dst *map[int]uint64) {
+		if len(*src) > 0 {
+			if *dst == nil {
+				*dst = make(map[int]uint64, len(*src))
+			}
+			for id, gen := range *src {
+				if cur, ok := (*dst)[id]; !ok || gen > cur {
+					(*dst)[id] = gen
+				}
+			}
+		}
+	}
+	copyGenerationMap(&p.nodeOnlineGenerations, &dst.nodeOnlineGenerations)
+	copyGenerationMap(&p.nodePresenceGenerations, &dst.nodePresenceGenerations)
+	if p.nodeOnlineSequence > dst.nodeOnlineSequence {
+		dst.nodeOnlineSequence = p.nodeOnlineSequence
+	}
+}
+
+func cloneNodeOnlineTree(tree map[string][]string) map[string][]string {
+	if tree == nil {
+		return nil
+	}
+	out := make(map[string][]string, len(tree))
+	for guid, values := range tree {
+		if values == nil {
+			out[guid] = nil
+			continue
+		}
+		copied := make([]string, len(values))
+		copy(copied, values)
+		out[guid] = copied
+	}
+	return out
+}
+
+func cloneNodeOnlineSample(sample nodeOnlineSample) nodeOnlineSample {
+	out := sample
+	if sample.hostTimes != nil {
+		out.hostTimes = make(map[string]time.Time, len(sample.hostTimes))
+		for guid, at := range sample.hostTimes {
+			out.hostTimes[guid] = at
+		}
+	}
+	return out
 }
 
 // GetUptime returns the uptime of the Xray process in seconds.

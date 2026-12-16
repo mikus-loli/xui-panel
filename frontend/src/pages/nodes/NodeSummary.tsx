@@ -16,7 +16,7 @@ import type { NodeRecord } from '@/api/queries/useNodesQuery';
 import type { NodeFleetCounts } from '@/generated/types';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useSpeedFormatter } from '@/hooks/useSpeedUnit';
-import { liveTelemetry, useTelemetryClock } from './fleetTelemetry';
+import { useTelemetryClock, visibleNodeTraffic } from './fleetTelemetry';
 
 interface NodeSummaryProps {
   nodes: NodeRecord[];
@@ -34,9 +34,9 @@ export default function NodeSummary({ nodes, fleet, nodesUpdatedAt }: NodeSummar
     let up: number | undefined;
     let down: number | undefined;
     for (const node of nodes) {
-      const sample = liveTelemetry(node, now, nodesUpdatedAt);
-      if (typeof sample?.netUp === 'number') up = (up ?? 0) + sample.netUp;
-      if (typeof sample?.netDown === 'number') down = (down ?? 0) + sample.netDown;
+      const traffic = visibleNodeTraffic(node, now, nodesUpdatedAt);
+      if (typeof traffic.netUp === 'number') up = (up ?? 0) + traffic.netUp;
+      if (typeof traffic.netDown === 'number') down = (down ?? 0) + traffic.netDown;
     }
     return { up, down };
   }, [nodes, now, nodesUpdatedAt]);
@@ -83,23 +83,22 @@ export default function NodeSummary({ nodes, fleet, nodesUpdatedAt }: NodeSummar
         <Col xs={24} sm={12} lg={5}>
           <Statistic
             title={t('clients')}
-            value={fleet ? count.format(fleet.clientCount) : '-'}
+            value={count.format(totals.clients)}
             prefix={<TeamOutlined aria-hidden />}
             suffix={
-              fleet &&
-              (fleet.onlineCount > 0 || fleet.onlineComplete === false) && (
+              (totals.onlineClients > 0 || fleet?.onlineComplete === false) && (
                 <Tooltip title={onlineLabel}>
                   <span
                     role="img"
                     className="node-summary-online"
                     aria-label={
-                      fleet.onlineCount > 0
-                        ? count.format(fleet.onlineCount) + ' ' + onlineLabel
+                      totals.onlineClients > 0
+                        ? count.format(totals.onlineClients) + ' ' + onlineLabel
                         : onlineLabel
                     }
                   >
                     <span aria-hidden>
-                      {fleet.onlineCount > 0 ? count.format(fleet.onlineCount) : '—'}
+                      {totals.onlineClients > 0 ? count.format(totals.onlineClients) : '—'}
                     </span>
                   </span>
                 </Tooltip>

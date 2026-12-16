@@ -65,3 +65,14 @@ describe('NodeList configuration sync', () => {
     expect(screen.queryByText('Config sync pending')).toBeNull();
   });
 });
+
+describe('NodeList Xray version', () => {
+  it('keeps the complete long version available in the cell and its title', () => {
+    const version = '26.1.1 (go1.27.3 linux/amd64)';
+    renderList({ ...failing, status: 'online', lastError: '', xrayVersion: version });
+
+    const cell = screen.getByText(version);
+    expect(cell.tagName).toBe('BDI');
+    expect(cell.getAttribute('title')).toBe(version);
+  });
+});

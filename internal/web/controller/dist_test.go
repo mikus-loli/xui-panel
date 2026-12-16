@@ -71,3 +71,16 @@ func TestPWAHeadInjectionSkipsSubscriptionPage(t *testing.T) {
 		t.Fatalf("subpage injection = %q, want nil", got)
 	}
 }
+
+func TestRewriteRootAssetURLsPrefixesFaviconAndBundle(t *testing.T) {
+	body := []byte(`<script src="/assets/app.js"></script><link href="/assets/app.css"><link rel="icon" href="/favicon.ico">`)
+
+	got := string(rewriteRootAssetURLs(body, "/panel-secret/"))
+	want := `<script src="/panel-secret/assets/app.js"></script><link href="/panel-secret/assets/app.css"><link rel="icon" href="/panel-secret/favicon.ico">`
+	if got != want {
+		t.Fatalf("rewritten body = %q, want %q", got, want)
+	}
+	if got := string(rewriteRootAssetURLs(body, "/")); got != string(body) {
+		t.Fatalf("root base path changed body to %q", got)
+	}
+}

@@ -292,10 +292,10 @@ func checkPortConflictTx(db *gorm.DB, inbound *model.Inbound, ignoreId int) (*po
 	newBits := inboundTransports(inbound.Protocol, inbound.StreamSettings, inbound.Settings)
 
 	// The internal Xray API inbound (tag "api", loopback TCP) isn't a DB row,
-	// so a local user inbound reusing its port would leave Xray binding the
-	// port twice (#5304). Nodes run their own Xray, so this only applies to
-	// the local panel.
-	if inbound.NodeID == nil && inbound.Port == reservedAPIPort() &&
+	// so a user inbound reusing its port would leave that node's Xray binding
+	// the port twice (#5304). Node configs keep this inbound (GetAgentConfig
+	// preserves tag "api"), so node-hosted inbounds must be checked too.
+	if inbound.Port == reservedAPIPort() &&
 		newBits&transportTCP != 0 && listenOverlaps(loopbackBind, inboundBindAddr(inbound)) {
 		return &portConflictDetail{
 			Tag:        "api",

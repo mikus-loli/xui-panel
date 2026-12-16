@@ -12,10 +12,11 @@ type pwaAsset struct {
 	contentType string
 }
 
-var pwaAssets = map[string]pwaAsset{
+var distAssets = map[string]pwaAsset{
 	"manifest.webmanifest": {path: "dist/manifest.webmanifest", contentType: "application/manifest+json; charset=utf-8"},
 	"pwa-register.js":      {path: "dist/pwa-register.js", contentType: "application/javascript; charset=utf-8"},
 	"service-worker.js":    {path: "dist/service-worker.js", contentType: "application/javascript; charset=utf-8"},
+	"favicon.ico":          {path: "dist/favicon.ico", contentType: "image/x-icon"},
 	"icons/3x-ui-16.png":   {path: "dist/icons/3x-ui-16.png", contentType: "image/png"},
 	"icons/3x-ui-24.png":   {path: "dist/icons/3x-ui-24.png", contentType: "image/png"},
 	"icons/3x-ui-32.png":   {path: "dist/icons/3x-ui-32.png", contentType: "image/png"},
@@ -24,8 +25,8 @@ var pwaAssets = map[string]pwaAsset{
 	"icons/3x-ui-512.png":  {path: "dist/icons/3x-ui-512.png", contentType: "image/png"},
 }
 
-func servePWAAsset(c *gin.Context, assetName string) {
-	asset, ok := pwaAssets[assetName]
+func serveDistAsset(c *gin.Context, assetName string) {
+	asset, ok := distAssets[assetName]
 	if !ok {
 		c.AbortWithStatus(http.StatusNotFound)
 		return
@@ -44,17 +45,21 @@ func servePWAAsset(c *gin.Context, assetName string) {
 }
 
 func ServePWAManifest(c *gin.Context) {
-	servePWAAsset(c, "manifest.webmanifest")
+	serveDistAsset(c, "manifest.webmanifest")
 }
 
 func ServePWARegister(c *gin.Context) {
-	servePWAAsset(c, "pwa-register.js")
+	serveDistAsset(c, "pwa-register.js")
 }
 
 func ServePWAServiceWorker(c *gin.Context) {
-	servePWAAsset(c, "service-worker.js")
+	serveDistAsset(c, "service-worker.js")
 }
 
 func ServePWAIcon(c *gin.Context) {
-	servePWAAsset(c, "icons/"+c.Param("name"))
+	serveDistAsset(c, "icons/"+c.Param("name"))
+}
+
+func ServeFavicon(c *gin.Context) {
+	serveDistAsset(c, "favicon.ico")
 }

@@ -278,6 +278,7 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	g.GET("/manifest.webmanifest", controller.ServePWAManifest)
 	g.GET("/pwa-register.js", controller.ServePWARegister)
 	g.GET("/service-worker.js", controller.ServePWAServiceWorker)
+	g.GET("/favicon.ico", controller.ServeFavicon)
 	g.GET("/icons/:name", controller.ServePWAIcon)
 
 	s.index = controller.NewIndexController(g)

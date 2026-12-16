@@ -123,8 +123,9 @@ git push fork custom/spike
 
 - 未配置发布仓库 secrets：`release.yml` 只构建并打包面板本体，镜像仍需本地
   构建推送；agent 二进制由 [xui-agent](https://github.com/mikus-loli/xui-agent)
-  仓库自己的流水线发布（`dev-latest` 与 `v*.*.*`），面板以 Go module 依赖其
-  `agentproto`。`docker.yml` 保持上游行为。
+  仓库自己的流水线发布（严格的 `vMAJOR.MINOR.PATCH` 稳定版），面板以 Go module 依赖其
+  `agentproto`。面板节点页的安装命令引用 xui-agent 仓库的 `install-agent.sh`；
+  `docker.yml` 保持上游行为。
 - 本机构建只覆盖当前架构（amd64）；没有交叉编译工具链，不能直接产出 arm64 / armv7
   二进制，需使用 `docker buildx` 或上游 CI。
 - 面板内更新与上游安装脚本会覆盖定制，见“部署与回滚”。
@@ -139,6 +140,14 @@ git push fork custom/spike
 - 每客户端 IP 限制与 Fail2ban 只作用于本地核入站（`XUI_MASTER_ONLY=false` 或
   panel host 上运行的本地入站）；Agent 节点没有来源 IP 数据，不支持该能力。
 - Agent 通道暂无端到端自动化（仅 Go 单测），且节点 secret 轮换需要重新 enroll。
+- Agent 旧的 `dev-latest` 通道已删除：旧节点每 6 小时查询已不存在的
+  `dev-latest` release，会持续报 `404` 且无法自愈。迁移方式二选一：在面板节点页重新
+  enroll，用新 token 重跑 agent 安装脚本（会覆盖 `config.json` 并重启服务，新
+  token 应立即生效）；或手动安装稳定版 tarball、删除 `config.json` 里的
+  `"updateTag": "dev-latest"`（`updateTag` 留空即跟随最新稳定版），然后重启
+  `x-ui-agent.service`。若需平滑过渡，可临时发布一个
+  `dev-latest` 预发布，其 release body 含 `commit=<当前 main 的 8 位提交>`，
+  资产取自某个稳定版本；旧节点自更新后再删除该 release。
 - 新增 i18n key 中约 37/80 在非中文语言仍为英文占位（键集合已与 `en-US` 对齐，
   不会回退到英文资源，但非英文用户会看到英文片段）。
 - 本地开发时面板默认监听 `*:2053`；对外部署应放在反代/防火墙之后，或改监听地址。

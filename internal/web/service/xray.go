@@ -49,6 +49,17 @@ func (s *xrayLifecycle) snapshot() (*xray.Process, string) {
 
 func (s *xrayLifecycle) replace(process *xray.Process) {
 	s.mu.Lock()
+	prev := s.process
+	if prev == nil {
+		prev = standingPresence
+	}
+	next := process
+	if next == nil {
+		next = standingPresence
+	}
+	if prev != next {
+		prev.TransferNodeOnlineState(next)
+	}
 	s.process = process
 	s.result = ""
 	s.heldBack = ""

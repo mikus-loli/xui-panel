@@ -309,16 +309,33 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 			continue
 		}
 		seenEmails[email] = struct{}{}
-		clientTraffics = append(clientTraffics, &xray.ClientTraffic{Email: t.Email, Up: t.Up, Down: t.Down})
+		clientTraffics = append(clientTraffics, &xray.ClientTraffic{Email: email, Up: t.Up, Down: t.Down})
 		if len(seenEmails) == len(emails) {
 			break
 		}
 	}
-	onlineEmails := make([]string, 0, len(sample.OnlineEmails))
-	for _, email := range uniqueAgentStrings(sample.OnlineEmails) {
+	allOnlineEmails := uniqueAgentStrings(sample.OnlineEmails)
+	onlineEmails := make([]string, 0, len(allOnlineEmails))
+	for _, email := range allOnlineEmails {
 		if _, ok := emails[strings.ToLower(strings.TrimSpace(email))]; ok {
 			onlineEmails = append(onlineEmails, email)
 		}
+	}
+	// The agent only reports tags it owns, but keep the panel-side scope check
+	// so a stale or misbehaving sample cannot mark another node's inbound
+	// active. Keep the slice non-nil: an empty or missing active list is a
+	// measured idle, clearing attribution rather than falling back to node inbounds.
+	activeTags := make([]string, 0, len(sample.ActiveInboundTags))
+	seenActiveTags := make(map[string]struct{}, len(sample.ActiveInboundTags))
+	for _, tag := range sample.ActiveInboundTags {
+		if _, ok := tags[tag]; !ok {
+			continue
+		}
+		if _, dup := seenActiveTags[tag]; dup {
+			continue
+		}
+		seenActiveTags[tag] = struct{}{}
+		activeTags = append(activeTags, tag)
 	}
 	s.xrayService.PublishAgentSpeed(n.Id, inboundTraffics, now)
 	if _, _, err := s.inboundService.AddAgentTraffic(n.Id, sample.Id, inboundTraffics, clientTraffics); err != nil {
@@ -330,7 +347,7 @@ func (s *AgentService) applySample(n model.Node, sample *AgentSample, now time.T
 		}
 	}
 	s.xrayService.PublishAgentOnline(n.Id, effectiveNodeKey(&n),
-		onlineEmails, sample.ActiveInboundTags, now)
+		onlineEmails, activeTags, len(allOnlineEmails), now)
 	return nil
 }
 
