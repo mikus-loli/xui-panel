@@ -98,9 +98,11 @@ type Story = StoryObj<typeof meta>;
 export const Desktop: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('3,077')).toBeVisible();
+    const summary = within(canvasElement.querySelector('.summary-card') as HTMLElement);
+    await expect(summary.getByText('3,077')).toBeVisible();
     await expect(canvas.getByRole('img', { name: '31 Online' })).toBeVisible();
     const edge = canvas.getByRole('row', { name: /Finland edge/ });
+    await expect(within(edge).getByText('3,077', { selector: '.node-metric' })).toBeVisible();
     const status = within(edge).getByRole('button', { name: 'Online' });
     await userEvent.click(status);
     const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip');
