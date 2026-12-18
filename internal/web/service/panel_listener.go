@@ -21,14 +21,12 @@ type panelListener struct {
 
 const (
 	webListenerName = "web listener"
-	subListenerName = "subscription listener"
 )
 
 // settingLookup returns a setting's stored value; "" stands for its default.
 type settingLookup func(key string) (string, error)
 
-// panelListenersFrom derives the sockets a set of settings opens the way web.Server
-// and sub.Server read them: XUI_PORT beats webPort, subEnable gates the second.
+// panelListenersFrom derives the panel socket from its settings; XUI_PORT beats webPort.
 func panelListenersFrom(get settingLookup) ([]panelListener, error) {
 	read := func(key string) (string, error) {
 		value, err := get(key)
@@ -48,28 +46,7 @@ func panelListenersFrom(get settingLookup) ([]panelListener, error) {
 			return nil, common.NewErrorf("panel port %q is not a number", stored)
 		}
 	}
-	listeners := []panelListener{{name: webListenerName, bind: bindAddr{listen: webListen}, port: webPort}}
-
-	subEnable, err := read("subEnable")
-	if err != nil {
-		return nil, err
-	}
-	if enabled, err := strconv.ParseBool(subEnable); err != nil || !enabled {
-		return listeners, nil
-	}
-	subListen, err := get("subListen")
-	if err != nil {
-		return nil, err
-	}
-	stored, err := read("subPort")
-	if err != nil {
-		return nil, err
-	}
-	subPort, err := strconv.Atoi(stored)
-	if err != nil {
-		return nil, common.NewErrorf("subscription port %q is not a number", stored)
-	}
-	return append(listeners, panelListener{name: subListenerName, bind: bindAddr{listen: subListen}, port: subPort}), nil
+	return []panelListener{{name: webListenerName, bind: bindAddr{listen: webListen}, port: webPort}}, nil
 }
 
 func livePanelListeners() ([]panelListener, error) {
@@ -156,9 +133,6 @@ func allSettingListeners(all *entity.AllSetting) ([]panelListener, error) {
 	values := map[string]string{
 		"webListen": all.WebListen,
 		"webPort":   strconv.Itoa(all.WebPort),
-		"subEnable": strconv.FormatBool(all.SubEnable),
-		"subListen": all.SubListen,
-		"subPort":   strconv.Itoa(all.SubPort),
 	}
 	return panelListenersFrom(func(key string) (string, error) { return values[key], nil })
 }

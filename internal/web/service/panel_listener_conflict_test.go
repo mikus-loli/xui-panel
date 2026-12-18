@@ -44,16 +44,6 @@ func TestPortConflictWithPanelListeners(t *testing.T) {
 			want:    "port 2053 (tcp) already used by this panel's own web listener on *",
 		},
 		{
-			name:    "subscription listener on the default port",
-			inbound: model.Inbound{Port: 2096, Protocol: model.VLESS, StreamSettings: rawTCPStream, Settings: vlessNoUsers},
-			want:    "port 2096 (tcp) already used by this panel's own subscription listener on *",
-		},
-		{
-			name:     "disabled subscription server holds no socket",
-			settings: map[string]string{"subEnable": "false"},
-			inbound:  model.Inbound{Port: 2096, Protocol: model.VLESS, StreamSettings: rawTCPStream, Settings: vlessNoUsers},
-		},
-		{
 			name:    "udp inbound shares the port number",
 			inbound: model.Inbound{Port: 2053, Protocol: model.Hysteria},
 		},
@@ -143,22 +133,6 @@ func TestPanelListenerCannotMoveOntoAnInbound(t *testing.T) {
 		}
 	})
 
-	t.Run("panel settings: subscription port, inbound disabled", func(t *testing.T) {
-		setupConflictDB(t)
-		seedTunnel(t, false)
-		s := &SettingService{}
-		all, err := s.GetAllSetting()
-		if err != nil {
-			t.Fatalf("GetAllSetting: %v", err)
-		}
-		all.SubPort = 443
-		err = s.UpdateAllSetting(all, SecretClears{})
-		want := "the panel's subscription listener cannot use port 443: it is already used by inbound 'office tunnel' (#1) on *"
-		if err == nil || err.Error() != want {
-			t.Fatalf("UpdateAllSetting error = %v, want %q", err, want)
-		}
-	})
-
 	// Binding the panel to one address of a socket it already shared with a row
 	// creates no new collision, so the narrowing is allowed.
 	t.Run("cli: narrowing a listener an older row already shares", func(t *testing.T) {
@@ -209,10 +183,10 @@ func TestPanelListenerCannotMoveOntoAnInbound(t *testing.T) {
 // refused; it has to say which inbounds the default ports now collide with.
 func TestResetSettingsReportsInboundsOnTheDefaultPorts(t *testing.T) {
 	setupConflictDB(t)
-	seedPanelSettings(t, map[string]string{"webPort": "8443", "subPort": "9443"})
-	seedInboundConflict(t, "on-sub-port", "", 2096, model.VLESS, rawTCPStream, vlessNoUsers)
+	seedPanelSettings(t, map[string]string{"webPort": "8443"})
+	seedInboundConflict(t, "on-web-port", "", 2053, model.VLESS, rawTCPStream, vlessNoUsers)
 	seedInboundConflict(t, "elsewhere", "", 44321, model.VLESS, rawTCPStream, vlessNoUsers)
-	disabled := &model.Inbound{Tag: "disabled-on-web-port", Enable: true, Port: 2053, Protocol: model.VLESS, StreamSettings: rawTCPStream, Settings: vlessNoUsers}
+	disabled := &model.Inbound{Tag: "disabled-on-web-port", Enable: true, Port: 8443, Protocol: model.VLESS, StreamSettings: rawTCPStream, Settings: vlessNoUsers}
 	if err := database.GetDB().Create(disabled).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +197,7 @@ func TestResetSettingsReportsInboundsOnTheDefaultPorts(t *testing.T) {
 
 	before, err := s.PanelListenerCollisions()
 	if err != nil || len(before) != 0 {
-		t.Fatalf("collisions before the reset = %q, error=%v, want none: the panel is on 8443 and 9443", before, err)
+		t.Fatalf("collisions before the reset = %q, error=%v, want none: the panel is on 8443", before, err)
 	}
 	if err := s.ResetSettings(); err != nil {
 		t.Fatalf("ResetSettings: %v", err)
@@ -232,7 +206,7 @@ func TestResetSettingsReportsInboundsOnTheDefaultPorts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PanelListenerCollisions: %v", err)
 	}
-	want := []string{"inbound 'on-sub-port' (#1) cannot start: port 2096 (tcp) already used by this panel's own subscription listener on *"}
+	want := []string{"inbound 'on-web-port' (#1) cannot start: port 2053 (tcp) already used by this panel's own web listener on *"}
 	if !slices.Equal(after, want) {
 		t.Fatalf("collisions after the reset = %q, want %q", after, want)
 	}
@@ -353,22 +327,6 @@ func TestImportDBRefusesInboundOnThePanelListener(t *testing.T) {
 
 		if err := (&ServerService{}).ImportDB(openUpload(t, backup), true); err != nil {
 			t.Fatalf("ImportDB with a disabled colliding inbound: %v", err)
-		}
-		if n := inboundTagCount(t, "tunnel-443"); n != 1 {
-			t.Fatalf("backup inbound rows = %d, want 1", n)
-		}
-	})
-
-	// Whether the subscription server runs is carried by the backup, not kept: one
-	// that switches it off frees the port this machine's subscription server held.
-	t.Run("backup switches the subscription server off: restored", func(t *testing.T) {
-		onSubPort := backupTunnel(true)
-		onSubPort.Port = 2096
-		backup := restoreBackupBytes(t, map[string]string{"subEnable": "false"}, onSubPort)
-		destination(t)
-
-		if err := (&ServerService{}).ImportDB(openUpload(t, backup), true); err != nil {
-			t.Fatalf("ImportDB with the subscription server switched off: %v", err)
 		}
 		if n := inboundTagCount(t, "tunnel-443"); n != 1 {
 			t.Fatalf("backup inbound rows = %d, want 1", n)

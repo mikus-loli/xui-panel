@@ -1896,13 +1896,13 @@ func (s *ServerService) GetMigration() ([]byte, string, error) {
 }
 
 // hostBoundSettingKeys are the settings that describe *this* machine rather
-// than the configuration being carried: where the panel and the subscription
-// service listen, the certificates they present, and the identity this panel
-// uses towards its nodes. An import that overwrites them leaves the
-// destination unreachable on its own address, or impersonating the source.
+// than the configuration being carried: where the panel listens, the
+// certificate it presents, the subscription host URLs, and the node identity.
+// An import that overwrites them leaves the destination unreachable or
+// impersonating the source.
 var hostBoundSettingKeys = []string{
 	"webListen", "webDomain", "webPort", "webCertFile", "webKeyFile", "webBasePath",
-	"subListen", "subDomain", "subPort", "subCertFile", "subKeyFile", "subURI", "subJsonURI",
+	"subDomain", "subURI", "subJsonURI",
 	"secret", "panelGuid",
 	"networkTrafficMode", "networkTrafficInterface",
 }

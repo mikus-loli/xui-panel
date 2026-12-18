@@ -38,7 +38,7 @@ Servers and processes, all launched from `main.go`:
 | Server / process | Package                           | Purpose                                                            | Default port      |
 | ---------------- | --------------------------------- | ------------------------------------------------------------------ | ----------------- |
 | **Panel**        | `internal/web`                    | Admin REST/WS API + serves the embedded SPA                        | 2053              |
-| **Subscription** | `internal/sub`                    | Public endpoint that hands out client configs (raw / JSON / Clash) | `subPort` setting |
+| **Subscription** | `internal/sub`                    | Public endpoint that hands out client configs (raw / JSON / Clash) | routes on the panel listener |
 | **Xray-core**    | supervised via `internal/xray`    | The actual proxy engine; a child process, not Go code              | `inbounds[].port` |
 | **mtg-multi**    | supervised via `internal/mtproto` | MTProto proxy child process for MTProto inbounds (multi-secret)    | per inbound       |
 
@@ -238,7 +238,7 @@ agent liveness sweep every 5s, periodic traffic resets (hourly/daily/weekly/mont
 │   │   ├── entity/           # Shared request/response DTOs
 │   │   └── dist/             # ⚠️ Vite build output, embedded via go:embed (generated — do not hand-edit)
 │   │
-│   ├── sub/                   # The subscription server (separate from panel)
+│   ├── sub/                   # The subscription server handler (routed through the panel listener)
 │   │   ├── sub.go             #   server bootstrap
 │   │   ├── controller.go      #   routes for raw / JSON / Clash subscription formats
 │   │   ├── service.go         # ⭐ The link/config builder (~2.5k lines — share-link logic lives here)

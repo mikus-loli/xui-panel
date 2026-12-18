@@ -424,7 +424,7 @@ export default function CommandPalette() {
         path: '/settings#subscription',
         title: `${t('menu.settings')} · ${t('pages.settings.subSettings')}`,
         subtitle: t('pages.settings.subSettings'),
-        keywords: ['subscription', 'subPort', 'subURI', 'subDomain', 'reverse proxy'],
+        keywords: ['subscription', 'webPort', 'subURI', 'subDomain', 'reverse proxy'],
         icon: <CloudServerOutlined aria-hidden />,
       },
       {

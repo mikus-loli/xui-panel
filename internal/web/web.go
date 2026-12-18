@@ -116,10 +116,17 @@ func EmbeddedDist() embed.FS {
 	return distFS
 }
 
+// SubHandler serves subscription requests dispatched from the shared panel port.
+type SubHandler interface {
+	Matches(*http.Request) bool
+	http.Handler
+}
+
 // Server represents the main web server for the 3x-ui panel with controllers, services, and scheduled jobs.
 type Server struct {
 	httpServer *http.Server
 	listener   net.Listener
+	subHandler SubHandler
 
 	index *controller.IndexController
 	panel *controller.XUIController
@@ -163,6 +170,26 @@ func NewServer(subLinkProvider service.SubLinkProvider) *Server {
 		ctx:    ctx,
 		cancel: cancel,
 	}
+}
+
+// SetSubHandler attaches the subscription router to the shared panel listener.
+func (s *Server) SetSubHandler(handler SubHandler) {
+	s.subHandler = handler
+}
+
+// handlerFor dispatches subscription prefixes to their handler before the panel router.
+func (s *Server) handlerFor(engine *gin.Engine) http.Handler {
+	if s.subHandler == nil {
+		return engine
+	}
+	subHandler := s.subHandler
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if subHandler.Matches(r) {
+			subHandler.ServeHTTP(w, r)
+			return
+		}
+		engine.ServeHTTP(w, r)
+	})
 }
 
 // initRouter initializes Gin, registers middleware, templates, static
@@ -647,7 +674,7 @@ func (s *Server) start(restartXray bool, startTgBot bool) (err error) {
 	s.listener = listener
 
 	s.httpServer = &http.Server{
-		Handler:           engine,
+		Handler:           s.handlerFor(engine),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

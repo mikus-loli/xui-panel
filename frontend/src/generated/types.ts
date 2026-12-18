@@ -81,7 +81,6 @@ export interface AllSetting {
   smtpUsername: string;
   subAnnounce: string;
   subCalendarExpireInclusive: boolean;
-  subCertFile: string;
   subClashAutoDetect: boolean;
   subClashEnable: boolean;
   subClashEnableRouting: boolean;
@@ -165,10 +164,7 @@ export interface AllSetting {
   subJsonRules: string;
   subJsonURI: string;
   subJsonUserAgentRegex: string;
-  subKeyFile: string;
-  subListen: string;
   subPath: string;
-  subPort: number;
   subProfileMode: string;
   subProfileUrl: string;
   subRateLimit: number;
@@ -298,7 +294,6 @@ export interface AllSettingView {
   smtpUsername: string;
   subAnnounce: string;
   subCalendarExpireInclusive: boolean;
-  subCertFile: string;
   subClashAutoDetect: boolean;
   subClashEnable: boolean;
   subClashEnableRouting: boolean;
@@ -382,10 +377,7 @@ export interface AllSettingView {
   subJsonRules: string;
   subJsonURI: string;
   subJsonUserAgentRegex: string;
-  subKeyFile: string;
-  subListen: string;
   subPath: string;
-  subPort: number;
   subProfileMode: string;
   subProfileUrl: string;
   subRateLimit: number;

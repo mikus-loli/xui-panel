@@ -30,9 +30,8 @@ func sqliteImportHostValues(machine string) map[string]string {
 	return map[string]string{
 		"webListen": address, "webDomain": machine + ".example", "webPort": port,
 		"webCertFile": "/" + machine + "/panel.crt", "webKeyFile": "/" + machine + "/panel.key", "webBasePath": "/" + machine + "/",
-		"subListen": address, "subDomain": "sub." + machine + ".example", "subPort": port,
-		"subCertFile": "/" + machine + "/sub.crt", "subKeyFile": "/" + machine + "/sub.key",
-		"subURI": "https://" + machine + ".example/sub/", "subJsonURI": "https://" + machine + ".example/json/",
+		"subDomain": "sub." + machine + ".example",
+		"subURI":    "https://" + machine + ".example/sub/", "subJsonURI": "https://" + machine + ".example/json/",
 		"secret": machine + "-secret", "panelGuid": machine + "-guid",
 	}
 }
@@ -168,7 +167,7 @@ func TestImportSQLiteIntoPostgresHostSettings(t *testing.T) {
 					switch profile {
 					case "sparse":
 						local["webCertFile"] = ""
-						for _, key := range []string{"webKeyFile", "subListen"} {
+						for _, key := range []string{"webKeyFile"} {
 							delete(local, key)
 						}
 					case "absent":

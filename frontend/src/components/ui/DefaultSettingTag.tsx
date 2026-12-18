@@ -5,8 +5,8 @@ import { useFactoryDefaults } from '@/api/queries/useFactoryDefaults';
 
 /**
  * Value semantics on purpose: the tag answers "does this equal the shipped
- * default?", not "has the user ever saved this key?" — a stored 2096 and a
- * fallback 2096 behave identically, so they read identically.
+ * default?", not "has the user ever saved this key?" — a stored 2053 and a
+ * fallback 2053 behave identically, so they read identically.
  */
 export function matchesFactoryDefault(
   current: unknown,

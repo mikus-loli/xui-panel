@@ -184,12 +184,8 @@ var defaultValueMap = map[string]string{
 	"subIncyResolveEnable":        "",
 	"subIncyResolveDnsDomain":     "",
 	"subIncyResolveDnsIp":         "",
-	"subListen":                   "",
-	"subPort":                     "2096",
 	"subPath":                     "/sub/",
 	"subDomain":                   "",
-	"subCertFile":                 "",
-	"subKeyFile":                  "",
 	"externalSubUserAgent":        DefaultExternalSubUserAgent,
 	"subUpdates":                  "12",
 	"subRateLimitEnable":          "false",
@@ -1267,14 +1263,6 @@ func (s *SettingService) GetSubIncyResolveDnsIp() (string, error) {
 	return s.getString("subIncyResolveDnsIp")
 }
 
-func (s *SettingService) GetSubListen() (string, error) {
-	return s.getString("subListen")
-}
-
-func (s *SettingService) GetSubPort() (int, error) {
-	return s.getInt("subPort")
-}
-
 func (s *SettingService) GetSubPath() (string, error) {
 	return s.getString("subPath")
 }
@@ -1285,22 +1273,6 @@ func (s *SettingService) GetSubJsonPath() (string, error) {
 
 func (s *SettingService) GetSubDomain() (string, error) {
 	return s.getString("subDomain")
-}
-
-func (s *SettingService) SetSubCertFile(subCertFile string) error {
-	return s.setString("subCertFile", subCertFile)
-}
-
-func (s *SettingService) GetSubCertFile() (string, error) {
-	return s.getString("subCertFile")
-}
-
-func (s *SettingService) SetSubKeyFile(subKeyFile string) error {
-	return s.setString("subKeyFile", subKeyFile)
-}
-
-func (s *SettingService) GetSubKeyFile() (string, error) {
-	return s.getString("subKeyFile")
 }
 
 func (s *SettingService) GetSubUpdates() (string, error) {
@@ -2125,11 +2097,9 @@ func extractHostname(host string) string {
 // Information page) and the subscription page so both render subscription
 // URLs identically.
 func (s *SettingService) BuildSubURIBase(host string) string {
-	subPort, _ := s.GetSubPort()
 	subDomain, _ := s.GetSubDomain()
-	subKeyFile, _ := s.GetSubKeyFile()
-	subCertFile, _ := s.GetSubCertFile()
-	subTLS := subKeyFile != "" && subCertFile != ""
+	listenPort, _ := s.GetListenPort()
+	subTLS := s.DirectHTTPSConfigured()
 	if subDomain == "" {
 		subDomain = extractHostname(host)
 	}
@@ -2137,10 +2107,10 @@ func (s *SettingService) BuildSubURIBase(host string) string {
 	if subTLS {
 		scheme = "https"
 	}
-	if (subPort == 443 && subTLS) || (subPort == 80 && !subTLS) {
+	if (listenPort == 443 && subTLS) || (listenPort == 80 && !subTLS) {
 		return scheme + "://" + subDomain
 	}
-	return fmt.Sprintf("%s://%s:%d", scheme, subDomain, subPort)
+	return fmt.Sprintf("%s://%s:%d", scheme, subDomain, listenPort)
 }
 
 type PanelSubscriptionLinks struct {

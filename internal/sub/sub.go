@@ -1,34 +1,27 @@
-// Package sub provides subscription server functionality for the 3x-ui panel,
-// including HTTP/HTTPS servers for serving subscription links and JSON configurations.
+// Package sub provides subscription handlers for the 3x-ui panel, serving
+// subscription links and JSON/Clash configurations.
 package sub
 
 import (
 	"context"
-	"crypto/tls"
-	"errors"
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/logger"
-	"github.com/mhsanaei/3x-ui/v3/internal/util/common"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/locale"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/middleware"
-	"github.com/mhsanaei/3x-ui/v3/internal/web/network"
 	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-// Server represents the subscription server that serves subscription links and JSON configurations.
+// Server serves subscription links and configurations inside the panel HTTP server.
 type Server struct {
-	httpServer *http.Server
-	listener   net.Listener
+	handler  http.Handler
+	prefixes []string
 
 	sub            *SUBController
 	settingService service.SettingService
@@ -406,21 +399,33 @@ func (s *Server) initRouter() (*gin.Engine, error) {
 	return engine, nil
 }
 
-// Start initializes and starts the subscription server with configured settings.
-func (s *Server) Start() (err error) {
-	// This is an anonymous function, no function name
-	defer func() {
-		if err != nil {
-			_ = s.Stop()
-		}
-	}()
-
+// Init prepares the subscription handler for the panel to dispatch to.
+func (s *Server) Init() error {
 	subEnable, err := s.settingService.GetSubEnable()
 	if err != nil {
 		return err
 	}
-	if !subEnable {
+	s.handler = nil
+	s.prefixes = nil
+	if subEnable == false {
 		return nil
+	}
+
+	linksPath, err := s.settingService.GetSubPath()
+	if err != nil {
+		return err
+	}
+	jsonPath, err := s.settingService.GetSubJsonPath()
+	if err != nil {
+		return err
+	}
+	clashPath, err := s.settingService.GetSubClashPath()
+	if err != nil {
+		return err
+	}
+	clashEnable, err := s.settingService.GetSubClashEnable()
+	if err != nil {
+		return err
 	}
 
 	engine, err := s.initRouter()
@@ -428,89 +433,73 @@ func (s *Server) Start() (err error) {
 		return err
 	}
 
-	certFile, err := s.settingService.GetSubCertFile()
-	if err != nil {
-		return err
+	paths := []string{linksPath, jsonPath, clashPath}
+	if clashEnable {
+		paths = append(paths, "/mihomo/", "/clash-legacy/")
 	}
-	keyFile, err := s.settingService.GetSubKeyFile()
-	if err != nil {
-		return err
-	}
-	listen, err := s.settingService.GetSubListen()
-	if err != nil {
-		return err
-	}
-	port, err := s.settingService.GetSubPort()
-	if err != nil {
-		return err
-	}
-
-	listenAddr := net.JoinHostPort(listen, strconv.Itoa(port))
-	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", listenAddr)
-	if err != nil {
-		return err
-	}
-
-	if certFile != "" || keyFile != "" {
-		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-		if err == nil {
-			c := &tls.Config{
-				Certificates: []tls.Certificate{cert},
-			}
-			listener = network.NewAutoHttpsListener(listener)
-			listener = tls.NewListener(listener, c)
-			logger.Info("Sub server running HTTPS on", listener.Addr())
-		} else {
-			logger.Error("Error loading certificates:", err)
-			logger.Info("Sub server running HTTP on", listener.Addr())
-		}
-	} else {
-		logger.Info("Sub server running HTTP on", listener.Addr())
-	}
-	s.listener = listener
-
-	s.httpServer = &http.Server{
-		Handler: engine,
-		// The subscription server is the most exposed (public) listener; without
-		// these a few slow-header connections exhaust it (Slowloris). Mirrors the
-		// panel server timeouts in internal/web/web.go.
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	}
-
-	go network.ServeHTTP(s.httpServer, listener, "Subscription server")
-
+	s.handler = engine
+	s.prefixes = subscriptionPrefixes(paths...)
 	return nil
 }
 
-// Stop gracefully shuts down the subscription server and closes the listener.
-func (s *Server) Stop() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	return s.StopWithContext(ctx)
+func subscriptionPrefixes(paths ...string) []string {
+	seen := make(map[string]struct{}, len(paths))
+	prefixes := make([]string, 0, len(paths))
+	for _, path := range paths {
+		path = strings.TrimRight(strings.TrimSpace(path), "/")
+		if path == "" {
+			continue
+		}
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		prefixes = append(prefixes, path)
+	}
+	return prefixes
 }
 
-// StopWithContext drains subscription HTTP connections within the caller's deadline.
-func (s *Server) StopWithContext(ctx context.Context) error {
+// Matches reports whether the request belongs to a configured subscription path.
+func (s *Server) Matches(r *http.Request) bool {
+	if s == nil || s.handler == nil || r == nil {
+		return false
+	}
+	path := r.URL.Path
+	for _, prefix := range s.prefixes {
+		if path == prefix || strings.HasPrefix(path, prefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// ServeHTTP forwards a matched request to the subscription router.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s == nil || s.handler == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.handler.ServeHTTP(w, r)
+}
+
+// Stop closes subscription controllers; HTTP draining is handled by the panel server.
+func (s *Server) Stop() error {
+	if s == nil {
+		return nil
+	}
 	s.cancel()
 	if s.sub != nil {
 		s.sub.Close()
 	}
+	return nil
+}
 
-	var err1 error
-	var err2 error
-	if s.httpServer != nil {
-		err1 = s.httpServer.Shutdown(ctx)
-	}
-	if s.listener != nil {
-		err2 = s.listener.Close()
-		if errors.Is(err2, net.ErrClosed) {
-			err2 = nil
-		}
-	}
-	return common.Combine(err1, err2)
+// StopWithContext matches the panel restart phase signature.
+func (s *Server) StopWithContext(_ context.Context) error {
+	return s.Stop()
 }
 
 // GetCtx returns the server's context for cancellation and deadline management.

@@ -134,12 +134,8 @@ type AllSetting struct {
 	SubRoutingRules             string `json:"subRoutingRules" form:"subRoutingRules"`
 	SubIncyEnableRouting        bool   `json:"subIncyEnableRouting" form:"subIncyEnableRouting"`
 	SubIncyRoutingRules         string `json:"subIncyRoutingRules" form:"subIncyRoutingRules"`
-	SubListen                   string `json:"subListen" form:"subListen"`
-	SubPort                     int    `json:"subPort" form:"subPort" validate:"gte=1,lte=65535"`
 	SubPath                     string `json:"subPath" form:"subPath"`
 	SubDomain                   string `json:"subDomain" form:"subDomain"`
-	SubCertFile                 string `json:"subCertFile" form:"subCertFile"`
-	SubKeyFile                  string `json:"subKeyFile" form:"subKeyFile"`
 	ExternalSubUserAgent        string `json:"externalSubUserAgent" form:"externalSubUserAgent"`
 	SubUpdates                  int    `json:"subUpdates" form:"subUpdates" validate:"gte=0,lte=525600"`
 	SubRateLimitEnable          bool   `json:"subRateLimitEnable" form:"subRateLimitEnable"`
@@ -348,36 +344,14 @@ func (s *AllSetting) CheckValid() error {
 		}
 	}
 
-	if s.SubListen != "" {
-		ip := net.ParseIP(s.SubListen)
-		if ip == nil {
-			return common.NewError("Sub listen is not valid ip:", s.SubListen)
-		}
-	}
-
 	if s.WebPort <= 0 || s.WebPort > math.MaxUint16 {
 		return common.NewError("web port is not a valid port:", s.WebPort)
-	}
-
-	if s.SubPort <= 0 || s.SubPort > math.MaxUint16 {
-		return common.NewError("Sub port is not a valid port:", s.SubPort)
-	}
-
-	if (s.SubPort == s.WebPort) && listenAddressesConflict(s.WebListen, s.SubListen) {
-		return common.NewError("Sub and Web could not use same ip:port, ", s.SubListen, ":", s.SubPort, " & ", s.WebListen, ":", s.WebPort)
 	}
 
 	if s.WebCertFile != "" || s.WebKeyFile != "" {
 		_, err := tls.LoadX509KeyPair(s.WebCertFile, s.WebKeyFile)
 		if err != nil {
 			return common.NewErrorf("cert file <%v> or key file <%v> invalid: %v", s.WebCertFile, s.WebKeyFile, err)
-		}
-	}
-
-	if s.SubCertFile != "" || s.SubKeyFile != "" {
-		_, err := tls.LoadX509KeyPair(s.SubCertFile, s.SubKeyFile)
-		if err != nil {
-			return common.NewErrorf("cert file <%v> or key file <%v> invalid: %v", s.SubCertFile, s.SubKeyFile, err)
 		}
 	}
 
@@ -420,6 +394,10 @@ func (s *AllSetting) CheckValid() error {
 	}
 	if !strings.HasSuffix(s.SubClashPath, "/") {
 		s.SubClashPath += "/"
+	}
+
+	if err := validateSubscriptionRoutes(s); err != nil {
+		return err
 	}
 
 	for _, sched := range []struct{ name, spec string }{
@@ -483,25 +461,70 @@ func checkPublicIPOverride(value string, wantV4 bool) error {
 	return nil
 }
 
-// listenAddressesConflict reports whether two listen addresses on the same port
-// would collide at bind time. A wildcard listen ("", "0.0.0.0", "::") overlaps
-// every address, so it conflicts with anything on that port; two specific
-// addresses conflict only when identical.
-func listenAddressesConflict(a, b string) bool {
-	if a == b {
-		return true
-	}
-	return isWildcardListen(a) || isWildcardListen(b)
+type subscriptionRoute struct {
+	name string
+	path string
 }
 
-func isWildcardListen(listen string) bool {
-	if listen == "" {
-		return true
+// validateSubscriptionRoutes keeps subscription prefixes from shadowing the panel router.
+func validateSubscriptionRoutes(s *AllSetting) error {
+	configured := []subscriptionRoute{
+		{"subscription path", s.SubPath},
+		{"subscription JSON path", s.SubJsonPath},
+		{"subscription Clash path", s.SubClashPath},
 	}
-	if ip := net.ParseIP(listen); ip != nil {
-		return ip.IsUnspecified()
+	for i, route := range configured {
+		if route.path == "/" {
+			return common.NewError("subscription path cannot be root:", route.name)
+		}
+		for _, other := range configured[:i] {
+			if route.path == other.path {
+				return common.NewErrorf("subscription paths must be distinct: %s and %s both use %s", other.name, route.name, route.path)
+			}
+		}
 	}
-	return false
+
+	base := s.WebBasePath
+	reserved := []subscriptionRoute{
+		{"panel SPA and API", base + "panel"},
+		{"agent API", base + "agent-api"},
+		{"WebSocket", base + "ws"},
+		{"panel assets", base + "assets"},
+		{"PWA manifest", base + "manifest.webmanifest"},
+		{"PWA registration script", base + "pwa-register.js"},
+		{"service worker", base + "service-worker.js"},
+		{"favicon", base + "favicon.ico"},
+		{"PWA icons", base + "icons"},
+		{"login", base + "login"},
+		{"logout", base + "logout"},
+		{"two-factor status", base + "getTwoFactorEnable"},
+		{"CSRF token", base + "csrf-token"},
+		{"DevTools well-known endpoint", base + ".well-known/appspecific/com.chrome.devtools.json"},
+	}
+	candidates := append([]subscriptionRoute(nil), configured...)
+	if s.SubClashEnable {
+		candidates = append(candidates,
+			subscriptionRoute{"Clash alias", "/mihomo/"},
+			subscriptionRoute{"legacy Clash alias", "/clash-legacy/"},
+		)
+	}
+	for _, route := range candidates {
+		for _, panelRoute := range reserved {
+			if pathsOverlap(route.path, panelRoute.path) {
+				return common.NewErrorf("subscription path %q conflicts with panel route %q (%s)", route.path, panelRoute.path, panelRoute.name)
+			}
+		}
+	}
+	return nil
+}
+
+func pathsOverlap(a, b string) bool {
+	a = strings.TrimSuffix(a, "/")
+	b = strings.TrimSuffix(b, "/")
+	if a == "" || b == "" {
+		return a == b
+	}
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
 type HostGroup struct {

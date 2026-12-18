@@ -69,8 +69,6 @@ export class AllSetting {
   subRoutingRules = '';
   subIncyEnableRouting = false;
   subIncyRoutingRules = '';
-  subListen = '';
-  subPort = 2096;
   subPath = '/sub/';
   subJsonPath = '/json/';
   subClashEnable = false;
@@ -83,8 +81,6 @@ export class AllSetting {
   restartXrayOnClientDepleted = true;
   nodeTrafficFetchTimeout = 4;
   mcpEnable = false;
-  subCertFile = '';
-  subKeyFile = '';
   externalSubUserAgent = 'v2rayNG/1.8.5';
   subUpdates = 12;
   subRateLimitEnable = false;

@@ -253,9 +253,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "subCalendarExpireInclusive": {
         "type": "boolean"
       },
-      "subCertFile": {
-        "type": "string"
-      },
       "subClashAutoDetect": {
         "type": "boolean"
       },
@@ -508,19 +505,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonUserAgentRegex": {
         "type": "string"
       },
-      "subKeyFile": {
-        "type": "string"
-      },
-      "subListen": {
-        "type": "string"
-      },
       "subPath": {
         "type": "string"
-      },
-      "subPort": {
-        "maximum": 65535,
-        "minimum": 1,
-        "type": "integer"
       },
       "subProfileMode": {
         "type": "string"
@@ -746,7 +732,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpUsername",
       "subAnnounce",
       "subCalendarExpireInclusive",
-      "subCertFile",
       "subClashAutoDetect",
       "subClashEnable",
       "subClashEnableRouting",
@@ -830,10 +815,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonRules",
       "subJsonURI",
       "subJsonUserAgentRegex",
-      "subKeyFile",
-      "subListen",
       "subPath",
-      "subPort",
       "subProfileMode",
       "subProfileUrl",
       "subRateLimit",
@@ -1165,9 +1147,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "subCalendarExpireInclusive": {
         "type": "boolean"
       },
-      "subCertFile": {
-        "type": "string"
-      },
       "subClashAutoDetect": {
         "type": "boolean"
       },
@@ -1420,19 +1399,8 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonUserAgentRegex": {
         "type": "string"
       },
-      "subKeyFile": {
-        "type": "string"
-      },
-      "subListen": {
-        "type": "string"
-      },
       "subPath": {
         "type": "string"
-      },
-      "subPort": {
-        "maximum": 65535,
-        "minimum": 1,
-        "type": "integer"
       },
       "subProfileMode": {
         "type": "string"
@@ -1668,7 +1636,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "smtpUsername",
       "subAnnounce",
       "subCalendarExpireInclusive",
-      "subCertFile",
       "subClashAutoDetect",
       "subClashEnable",
       "subClashEnableRouting",
@@ -1752,10 +1719,7 @@ export const SCHEMAS: Record<string, unknown> = {
       "subJsonRules",
       "subJsonURI",
       "subJsonUserAgentRegex",
-      "subKeyFile",
-      "subListen",
       "subPath",
-      "subPort",
       "subProfileMode",
       "subProfileUrl",
       "subRateLimit",

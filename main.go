@@ -145,18 +145,17 @@ func runWebServer() {
 	}
 
 	server := web.NewServer(sub.NewLinkProvider())
+	sub.SetDistFS(web.EmbeddedDist())
+	subServer := sub.NewServer()
+	if err = subServer.Init(); err != nil {
+		log.Fatalf("Error initializing subscription handler: %v", err)
+	}
+	server.SetSubHandler(subServer)
 	global.SetWebServer(server)
+	global.SetSubServer(subServer)
 	err = server.Start()
 	if err != nil {
 		log.Fatalf("Error starting web server: %v", err)
-	}
-
-	sub.SetDistFS(web.EmbeddedDist())
-	subServer := sub.NewServer()
-	global.SetSubServer(subServer)
-	err = subServer.Start()
-	if err != nil {
-		log.Fatalf("Error starting sub server: %v", err)
 	}
 
 	sigCh := make(chan os.Signal, 8)
@@ -212,12 +211,13 @@ func runWebServer() {
 				panelRestartPhase{"panel startup", func(context.Context) error {
 					nextWeb = web.NewServer(sub.NewLinkProvider())
 					global.SetWebServer(nextWeb)
-					return nextWeb.StartPanelOnly()
-				}},
-				panelRestartPhase{"subscription startup", func(context.Context) error {
 					nextSub = sub.NewServer()
+					if err := nextSub.Init(); err != nil {
+						return fmt.Errorf("init subscription handler: %w", err)
+					}
+					nextWeb.SetSubHandler(nextSub)
 					global.SetSubServer(nextSub)
-					return nextSub.Start()
+					return nextWeb.StartPanelOnly()
 				}},
 			)
 			if err != nil {
@@ -228,7 +228,6 @@ func runWebServer() {
 			}
 			server, subServer = nextWeb, nextSub
 			log.Println("Web server restarted successfully.")
-			log.Println("Sub server restarted successfully.")
 			shutdown = pending.shutdown
 			if pending.restartXray && !shutdown {
 				if err := server.RestartXray(service.XrayOriginSignal); err != nil {
@@ -456,20 +455,6 @@ func updateCert(publicKey string, privateKey string) {
 			fmt.Println("set certificate private key failed:", err)
 		} else {
 			fmt.Println("set certificate private key success")
-		}
-
-		err = settingService.SetSubCertFile(publicKey)
-		if err != nil {
-			fmt.Println("set certificate for subscription public key failed:", err)
-		} else {
-			fmt.Println("set certificate for subscription public key success")
-		}
-
-		err = settingService.SetSubKeyFile(privateKey)
-		if err != nil {
-			fmt.Println("set certificate for subscription private key failed:", err)
-		} else {
-			fmt.Println("set certificate for subscription private key success")
 		}
 	} else {
 		fmt.Println("both public and private key should be entered.")

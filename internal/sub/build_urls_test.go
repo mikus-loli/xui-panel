@@ -38,7 +38,7 @@ func TestBuildURLs_NormalizesListenIP(t *testing.T) {
 }
 
 // A subscriber arriving on a real domain gets that exact domain in the Copy
-// URL, with the configured sub port — matching the Client Information page.
+// URL, with the panel port — matching the Client Information page.
 func TestBuildURLs_UsesSubscriberDomain(t *testing.T) {
 	initSubDB(t)
 	s := &SubService{}
@@ -46,13 +46,13 @@ func TestBuildURLs_UsesSubscriberDomain(t *testing.T) {
 
 	subURL, jsonURL, clashURL := s.BuildURLs("/sub/", "/json/", "/clash/", "ABC")
 
-	if subURL != "http://sub.example.com:2096/sub/ABC" {
+	if subURL != "http://sub.example.com:2053/sub/ABC" {
 		t.Fatalf("subURL = %q", subURL)
 	}
-	if jsonURL != "http://sub.example.com:2096/json/ABC" {
+	if jsonURL != "http://sub.example.com:2053/json/ABC" {
 		t.Fatalf("jsonURL = %q", jsonURL)
 	}
-	if clashURL != "http://sub.example.com:2096/clash/ABC" {
+	if clashURL != "http://sub.example.com:2053/clash/ABC" {
 		t.Fatalf("clashURL = %q", clashURL)
 	}
 }
@@ -114,7 +114,7 @@ func TestForRequestDoesNotMutateSharedService(t *testing.T) {
 
 // A subscriber arriving via a reverse proxy (subURI configured with full
 // HTTPS URL) must see the same scheme+host in the JSON and Clash Copy
-// URLs as in the main subURL — not the raw sub-server port 2096.
+// URLs as in the main subURL — not the raw panel port.
 func TestBuildURLs_DerivesJsonFromConfiguredSubURI(t *testing.T) {
 	initSubDB(t)
 	s := &SubService{}
@@ -152,10 +152,10 @@ func TestBuildURLs_MalformedSubURIFallsBackToRequestBase(t *testing.T) {
 
 	_, jsonURL, clashURL := s.BuildURLs("/sub-xxx/", "/json/", "/clash/", "ABC")
 
-	if jsonURL != "http://sub.example.com:2096/json/ABC" {
-		t.Fatalf("jsonURL = %q, want fallback to request base %q", jsonURL, "http://sub.example.com:2096/json/ABC")
+	if jsonURL != "http://sub.example.com:2053/json/ABC" {
+		t.Fatalf("jsonURL = %q, want fallback to request base %q", jsonURL, "http://sub.example.com:2053/json/ABC")
 	}
-	if clashURL != "http://sub.example.com:2096/clash/ABC" {
-		t.Fatalf("clashURL = %q, want fallback to request base %q", clashURL, "http://sub.example.com:2096/clash/ABC")
+	if clashURL != "http://sub.example.com:2053/clash/ABC" {
+		t.Fatalf("clashURL = %q, want fallback to request base %q", clashURL, "http://sub.example.com:2053/clash/ABC")
 	}
 }

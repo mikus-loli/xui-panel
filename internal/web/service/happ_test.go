@@ -50,7 +50,7 @@ func configureHappSubscription(t *testing.T, enabled bool, subURI string) {
 		"subEnable": "false",
 		"subURI":    subURI,
 		"subPath":   "/sub/",
-		"subPort":   "80",
+		"webPort":   "80",
 		"subDomain": "",
 	} {
 		if key == "subEnable" && enabled {
