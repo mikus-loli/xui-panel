@@ -18,7 +18,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/klauspost/compress v1.20.5
 	github.com/mattn/go-sqlite3 v1.14.53
-	github.com/mikus-loli/xui-agent v0.0.0-20261213053308-312035ffd2dd
+	github.com/mikus-loli/xui-agent v0.1.2
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/mymmrac/telego v1.14.0
 	github.com/nicksnyder/go-i18n/v2 v2.7.0
